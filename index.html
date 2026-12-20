@@ -736,6 +736,7 @@ async function ocr(canvas, o = {}){
     const base = LIB('tess/').replace(/\/$/, '');
     tw = await Tesseract.createWorker('eng', 1, {workerPath: base + '/worker.min.js', corePath: base, langPath: base, gzip:false, workerBlobURL:false, logger: m => ocrProg && ocrProg(m)});
   }
+  if (o.raw){ try { await tw.setParameters({tessedit_pageseg_mode: o.psm || '11'}); } catch(_){} return (await tw.recognize(canvas)).data.text; }
   const g = document.createElement('canvas'); g.width = canvas.width; g.height = canvas.height;
   const x = g.getContext('2d'); x.filter = o.inv ? 'grayscale(1) invert(1) contrast(1.8)' : o.hard ? 'grayscale(1) contrast(2.2)' : 'grayscale(1) contrast(1.35)'; x.drawImage(canvas, 0, 0);
   try { await tw.setParameters({tessedit_pageseg_mode: o.psm || '3'}); } catch(_){}
@@ -790,6 +791,9 @@ function cardNum(L){
     return ''; };
   for (const l of L){ const r = scan(digitFix(l)); if (r) return r; }
   for (let i = 0; i + 1 < L.length; i++){ const r = scan(digitFix(L[i] + ' ' + L[i + 1])); if (r) return r; }
+  // 4-digit groups anywhere in the text, in reading order (vertical cards print 4 rows of 4)
+  const toks = L.flatMap(l => [...digitFix(l).matchAll(/(?<![\d\/])\d{4}(?![\d\/])/g)].map(m => m[0]));
+  for (let i = 0; i + 3 < toks.length; i++){ const d = toks.slice(i, i + 4).join(''); if (luhn(d) && /^[2-6]/.test(d)) return d; }
   return best || cardNumOld(L);
 }
 function classify(T, L){
@@ -1035,6 +1039,19 @@ async function scanCrop(file){
   });
 }
 
+async function binarize(c, inv){
+  let cv; try { cv = await loadCv(); } catch(_){ return null; }
+  const s = cv.imread(c), g = new cv.Mat(), b = new cv.Mat(), out = document.createElement('canvas');
+  try {
+    cv.cvtColor(s, g, cv.COLOR_RGBA2GRAY);
+    const k = Math.max(1, 2200 / Math.max(g.cols, g.rows)); if (k > 1.05) cv.resize(g, g, new cv.Size(0, 0), k, k, cv.INTER_CUBIC);
+    const cl = new cv.CLAHE(3, new cv.Size(8, 8)); cl.apply(g, g); cl.delete();
+    cv.GaussianBlur(g, g, new cv.Size(3, 3), 0);
+    cv.adaptiveThreshold(g, b, 255, cv.ADAPTIVE_THRESH_GAUSSIAN_C, inv ? cv.THRESH_BINARY_INV : cv.THRESH_BINARY, 41, 12);
+    cv.medianBlur(b, b, 3);
+    cv.imshow(out, b); return out;
+  } catch(_){ return null; } finally { s.delete(); g.delete(); b.delete(); }
+}
 async function readDoc(file, isPdf, st, force){
   const r = await extract(file, isPdf, st, null);
   let p = parseDoc(r.text, force);
@@ -1046,12 +1063,15 @@ async function readDoc(file, isPdf, st, force){
     let cvs;
     if (isPdf){ const doc = await openPdf(await file.arrayBuffer(), r.pass); cvs = await pdfCanvases(doc, 1, 2.5); }
     else cvs = [await toCanvas(file, 2000)];
-    const passes = [{psm:'11'}, {psm:'11', inv:1}, {psm:'6', hard:1}];
+    const passes = [{psm:'11'}, {psm:'11', inv:1}, {bin:1}, {bin:1, inv:1}, {psm:'6', hard:1}];
     let all = r.text, k = 0;
     for (const o of passes){
       k++; status(st, `இன்னும் நுணுக்கமாக படிக்கிறது… (${k}/${passes.length})`, k / (passes.length + 1));
       ocrProg = null;
-      for (const c of cvs){ try { all += '\n' + await ocr(c, o); } catch(_){} }
+      for (const c of cvs){ try {
+        if (o.bin){ const b = await binarize(c, !!o.inv); if (b){ all += '\n' + await ocr(b, {raw:1, psm:'11'}); all += '\n' + await ocr(b, {raw:1, psm:'3'}); } }
+        else all += '\n' + await ocr(c, o);
+      } catch(_){} }
       const pAll = parseDoc(all, force || p.c || undefined);
       const merged = {c: p.c || pAll.c, f: Object.assign({}, pAll.f, p.f)};
       if (pAll.f.number && p.f.number && pAll.f.number !== p.f.number && luhn(pAll.f.number) && !luhn(p.f.number)) merged.f.number = pAll.f.number;
