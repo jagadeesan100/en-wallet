@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a2540">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="என் வாலெட்">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+<title>என் வாலெட்</title>
+<meta name="claude:search" content="A private mobile wallet that keeps debit and credit cards, Aadhaar, PAN, driving licence, vehicle RC, front and back photos and PDFs of documents, bank accounts, LIC policies and insurance details in one place, locked with a PIN and encrypted on the phone itself. You add, search, reveal, copy and back up entries, and get reminders for recurring payments such as monthly RD or EMI, quarterly or yearly LIC premiums and insurance renewals, ticking each one off as paid. Deep navy screens with rounded tiles and Tamil and English labels, similar to a password manager or digital card holder.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--s1:#10305a;--s2:#173d6e;--ln:#28568f;--ink:#fff;--mu:#a9c4e2;--sky:#8fd3ff;--pk:#ff5c8a;--dk:#062039}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk","Noto Sans Tamil",system-ui,sans-serif;overflow-x:clip;min-height:100vh;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.hide{display:none!important}
+.btn{min-height:50px;padding:10px 18px;border-radius:14px;border:0;background:var(--sky);color:var(--dk);font-weight:700;width:100%;font-size:17px}
+.btn.ghost{background:transparent;border:1px solid var(--ln);color:var(--ink);font-weight:600}
+.btn.red{background:var(--pk);color:#2a0612}
+.btn:disabled{opacity:.6}
+.in{width:100%;padding:12px;border-radius:12px;border:1px solid var(--ln);background:var(--s1);font-size:16px}
+.note{font-size:13px;color:var(--mu)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#lock{min-height:100vh;display:grid;place-items:center;padding:28px 20px}
+.lk{width:100%;max-width:380px;text-align:center}
+.art{width:min(260px,70vw);display:block;margin:0 auto 22px}
+.lk h1{font-size:44px;line-height:1.05;margin:0 0 8px;font-weight:700}
+#lsub{color:var(--mu);margin:0 0 22px}
+.pin{width:100%;font-size:24px;letter-spacing:.3em;text-align:center;padding:14px;border-radius:14px;border:1px solid var(--ln);background:var(--s1);margin-bottom:12px}
+#lerr{color:var(--pk);min-height:24px;font-size:15px;margin:4px 0 8px}
+#lrestore{margin-top:10px}
+.lk .note{margin-top:18px}
+</style>
+<section id="lock">
+  <form class="lk" id="lform" autocomplete="off">
+    <svg class="art" viewBox="0 0 260 170" aria-hidden="true">
+      <rect x="40" y="18" width="170" height="104" rx="14" fill="#ff5c8a" transform="rotate(-9 125 70)"/>
+      <rect x="52" y="34" width="170" height="104" rx="14" fill="#8fd3ff" transform="rotate(-3 137 86)"/>
+      <rect x="34" y="52" width="190" height="112" rx="16" fill="#fff"/>
+      <rect x="54" y="74" width="34" height="26" rx="5" fill="#f4c542"/>
+      <rect x="54" y="118" width="110" height="9" rx="4.5" fill="#0a2540" opacity=".75"/>
+      <rect x="54" y="136" width="66" height="8" rx="4" fill="#0a2540" opacity=".35"/>
+      <circle cx="196" cy="96" r="22" fill="#0a2540"/>
+      <rect x="186" y="94" width="20" height="16" rx="3" fill="#8fd3ff"/>
+      <path d="M190 94v-5a6 6 0 0 1 12 0v5" fill="none" stroke="#8fd3ff" stroke-width="3"/>
+    </svg>
+    <h1>என் வாலெட்</h1>
+    <p id="lsub">PIN போட்டு திறக்கவும்</p>
+    <input class="pin" id="pin1" type="password" inputmode="numeric" placeholder="PIN" aria-label="PIN" autocomplete="off">
+    <input class="pin hide" id="pin2" type="password" inputmode="numeric" placeholder="மீண்டும் PIN" aria-label="Confirm PIN" autocomplete="off">
+    <div id="lerr" role="alert"></div>
+    <button class="btn" id="lbtn" type="submit">திற · Unlock</button>
+    <button class="btn ghost hide" id="lrestore" type="button" data-act="restore">பேக்அப்பிலிருந்து மீட்டெடு · Restore</button>
+    <p class="note">எல்லா விவரமும் இந்த போனில் மட்டும், உங்கள் PIN-ஆல் பூட்டி (AES-256) சேமிக்கப்படும். எந்த சர்வருக்கும் போகாது. PIN மறந்தால் யாராலும் திறக்க முடியாது.</p>
+    <p class="note" id="nostore" hidden style="color:var(--pk)">இந்த பிரவுசரில் சேமிப்பு வேலை செய்யவில்லை. Chrome (Android) அல்லது Safari (iPhone)-ல் திறக்கவும்.</p>
+  </form>
+</section>
+
+<style>
+header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 16px 8px;padding-top:max(14px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;max-width:720px;margin:0 auto}
+.top h2{font-size:28px;line-height:1.05;margin:0;flex:1;font-weight:700}
+.ib{width:46px;height:46px;border-radius:14px;border:1px solid var(--ln);background:var(--s1);display:grid;place-items:center;flex:none}
+.ib svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px 120px}
+.search{width:100%;padding:13px 14px;border-radius:14px;border:1px solid var(--ln);background:var(--s1);font-size:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 14px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:42px;padding:6px 15px;border-radius:999px;border:1px solid var(--ln);background:transparent;font-size:15px}
+.chip b{font-weight:400;color:var(--mu);margin-left:4px}
+.chip.on{background:var(--sky);color:var(--dk);border-color:var(--sky);font-weight:700}
+.chip.on b{color:var(--dk)}
+.dues{border-radius:18px;padding:14px 14px 6px;margin:0 0 12px;background:var(--s1);border:1px solid var(--ln)}
+.dues.hot{background:var(--pk);color:#2a0612;border-color:var(--pk)}
+.dues.wk{border-color:var(--sky)}
+.dues h3{margin:0 0 4px;font-size:16px}
+.due{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);flex-wrap:wrap}
+.dn{flex:1 1 160px;background:none;border:0;text-align:left;color:inherit;padding:0;min-height:44px}
+.dn b{display:block;font-size:16px}
+.dn small{opacity:.8;font-size:13px}
+.dw{font-weight:700;font-size:14px;flex:none}
+.pd{flex:none;min-height:44px;padding:0 14px;border-radius:12px;border:0;background:var(--dk);color:#fff;font-weight:700;font-size:14px}
+.dues:not(.hot) .pd{background:var(--sky);color:var(--dk)}
+.paybox{background:var(--s1);border:1px solid var(--sky);border-radius:16px;padding:14px;margin:6px 0 10px}
+.paybox .big{font-size:22px;font-weight:700;line-height:1.2}
+.paybox .btns{margin-top:12px}
+.paybox a.btn{display:grid;place-items:center;text-decoration:none}
+.hist{font-size:14px;color:var(--mu);margin:6px 0 0;padding:0;list-style:none}
+.hist li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--ln)}
+.list{display:grid;gap:10px}
+.tile{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:14px;border-radius:18px;background:var(--s1);border:1px solid var(--ln)}
+.tile .ic{flex:none;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--s2);color:var(--sky)}
+.tile .ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tile.debit .ic{background:var(--sky);color:var(--dk)}
+.tile.credit .ic{background:#fff;color:var(--bg)}
+.tile.rc .ic{background:#f4c542;color:var(--dk)}
+.in.auto{border-color:var(--sky);box-shadow:0 0 0 1px var(--sky)}
+.scanbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:6px 0 4px}
+.scanbar .btn{min-height:56px}
+.scanst{font-size:14px;color:var(--sky);min-height:20px;margin:4px 0}
+.prog{height:8px;border-radius:4px;background:var(--s2);overflow:hidden;margin:12px 0}
+.prog i{display:block;height:100%;width:0;background:var(--sky);transition:width .3s}
+.tile.lic .ic,.tile.ins .ic{background:var(--pk);color:#2a0612}
+.tx{flex:1}
+.t1{font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2{color:var(--mu);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who{font-size:12px;padding:2px 9px;border-radius:999px;background:var(--s2);color:var(--sky);margin-left:6px;font-weight:600;vertical-align:2px}
+.empty{text-align:center;color:var(--mu);padding:40px 10px}
+.empty strong{display:block;color:var(--ink);font-size:20px;margin-bottom:6px}
+.fab{position:fixed;right:18px;bottom:max(22px,env(safe-area-inset-bottom));height:58px;padding:0 24px;border-radius:999px;border:0;background:var(--pk);color:#2a0612;font-weight:700;font-size:17px;box-shadow:0 10px 26px rgba(0,0,0,.4);z-index:6}
+</style>
+<section id="app" class="hide">
+  <header class="top">
+    <h2>என் வாலெட்</h2>
+    <button class="ib" data-act="settings" aria-label="அமைப்புகள் · Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <button class="ib" data-act="lock" aria-label="பூட்டு · Lock"><svg viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
+  </header>
+  <div class="wrap">
+    <input class="search" id="q" type="search" placeholder="தேடு · Search (பெயர், வங்கி, எண்…)" aria-label="Search">
+    <div class="chips" id="chips"></div>
+    <div id="dues"></div>
+    <div class="list" id="list"></div>
+  </div>
+  <button class="fab" data-act="add">+ சேர் · Add</button>
+</section>
+
+<style>
+#sheet{position:fixed;inset:0;z-index:20;background:rgba(3,14,28,.72);display:flex;align-items:flex-end;justify-content:center}
+.sh{background:var(--bg);border:1px solid var(--ln);border-bottom:0;width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px max(28px,env(safe-area-inset-bottom))}
+.shh{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.shh h3{flex:1;margin:0;font-size:22px;line-height:1.2}
+.shh .ib{font-size:22px}
+label.f{display:block;margin:12px 0}
+label.f>span{display:block;font-size:14px;color:var(--mu);margin-bottom:5px}
+textarea.in{min-height:90px;resize:vertical}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:11px 0;border-bottom:1px solid var(--ln)}
+.row .k{font-size:13px;color:var(--mu)}
+.row .v{font-size:18px;overflow-wrap:anywhere;white-space:pre-wrap}
+.acts{display:flex;gap:6px}
+.sm{min-height:44px;min-width:48px;padding:0 10px;border-radius:12px;border:1px solid var(--ln);background:var(--s1);font-size:14px}
+.btns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:18px}
+.btns>:only-child{grid-column:1/-1}
+.cats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:8px}
+.cat{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:16px;border-radius:16px;border:1px solid var(--ln);background:var(--s1);text-align:left;min-height:96px}
+.cat svg{width:26px;height:26px;fill:none;stroke:var(--sky);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cat b{font-size:16px}
+.cat small{color:var(--mu)}
+.warn{background:var(--s1);border:1px solid var(--pk);border-radius:14px;padding:12px 14px;font-size:14px;margin:10px 0}
+.sec{margin:22px 0 4px;font-size:17px}
+.sec+p{margin:0 0 8px}
+.docs{margin:14px 0 6px;padding:12px;border:1px dashed var(--ln);border-radius:16px}
+.docs h4{margin:0 0 10px;font-size:15px;font-weight:600}
+.slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.slot{display:flex;flex-direction:column;gap:6px;align-items:stretch;text-align:center}
+.slot b{font-size:12px;font-weight:600;color:var(--mu)}
+.slot .th{aspect-ratio:1.58;border-radius:10px;background:var(--s1);border:1px solid var(--ln);display:grid;place-items:center;overflow:hidden}
+.slot .th img{width:100%;height:100%;object-fit:cover}
+.pdfi{font-weight:700;color:var(--pk);font-size:18px}.pdfi.plus{color:var(--mu);font-size:26px;font-weight:300}
+.slot .sb{display:flex;gap:4px;justify-content:center;flex-wrap:wrap}.slot .sm{min-width:40px;padding:0 6px}
+.atts{display:grid;gap:12px}
+.doc{margin:0;background:var(--s1);border:1px solid var(--ln);border-radius:14px;padding:10px}
+.doc figcaption{font-size:13px;color:var(--mu);margin-bottom:6px}
+.doc img,.doc canvas{display:block;width:100%;height:auto;border-radius:8px;background:#fff}
+.doc canvas+canvas{margin-top:8px}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#fff;color:var(--bg);padding:11px 18px;border-radius:12px;z-index:30;font-weight:700;max-width:90vw;text-align:center;box-shadow:0 8px 22px rgba(0,0,0,.35)}
+</style>
+<div id="sheet" class="hide" role="dialog" aria-modal="true"><div class="sh" id="shc"></div></div>
+<div class="toast hide" id="toast" role="status"></div>
+<input type="file" id="fcam" accept="image/*" capture="environment" hidden>
+<input type="file" id="fgal" accept="image/*,application/pdf" hidden>
+<input type="file" id="fpdf" accept="application/pdf" hidden>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const KEY = 'mywallet.v1', FAIL = 'mywallet.fail';
+const te = new TextEncoder(), td = new TextDecoder();
+const ls = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); return localStorage.getItem(k) === v; } catch(e){ return false; } },
+  del(k){ try { localStorage.removeItem(k); } catch(e){} }
+};
+const b64 = u => { u = new Uint8Array(u); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+const ub = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+let key = null, salt = null, data = null, filter = 'all', q = '', last = Date.now(), hiddenAt = 0;
+
+/* ---------- crypto ---------- */
+async function derive(pin, s){
+  const b = await crypto.subtle.importKey('raw', te.encode(pin), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt:s, iterations:310000, hash:'SHA-256'}, b, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function seal(obj, k, s){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, k, te.encode(JSON.stringify(obj)));
+  return {v:1, salt:b64(s), iv:b64(iv), ct:b64(ct)};
+}
+async function unseal(blob, pin){
+  const s = ub(blob.salt), k = await derive(pin, s);
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:ub(blob.iv)}, k, ub(blob.ct));
+  return {k, s, obj: JSON.parse(td.decode(pt))};
+}
+const stored = () => { try { return JSON.parse(ls.get(KEY)); } catch(e){ return null; } };
+async function persist(){
+  const blob = await seal(data, key, salt);
+  if (!ls.set(KEY, JSON.stringify(blob))) toast('சேமிக்க முடியவில்லை! உடனே பேக்அப் எடுங்கள்');
+}
+
+/* ---------- schema ---------- */
+const IC = {
+  debit:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>',
+  credit:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h2M11 15h2"/><circle cx="17.5" cy="15" r="1.5"/>',
+  id:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.5"/><path d="M5.5 17c.7-1.8 2-2.6 3.5-2.6s2.8.8 3.5 2.6M15 9h3M15 13h3"/>',
+  rc:'<path d="M3 16v-3.5L5 7h14l2 5.5V16M3 16h18"/><circle cx="7.5" cy="16.5" r="2"/><circle cx="16.5" cy="16.5" r="2"/><path d="M5 12h14"/>',
+  bank:'<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+  lic:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  ins:'<path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/>',
+  other:'<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+  rem:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>'
+};
+IC.aadhaar = IC.pan = IC.dl = IC.id;
+const FREQS = ['Monthly','Quarterly','Half-yearly','Yearly','One time'];
+const FMAP = {'Monthly':1,'Quarterly':3,'Half-yearly':6,'Yearly':12};
+const FTA = {'Monthly':'மாதம் ஒருமுறை','Quarterly':'3 மாதத்துக்கு ஒருமுறை','Half-yearly':'6 மாதத்துக்கு ஒருமுறை','Yearly':'வருடம் ஒருமுறை','One time':'ஒரே முறை','Single':'ஒரே முறை'};
+const svg = c => `<svg viewBox="0 0 24 24" aria-hidden="true">${IC[c] || IC.other}</svg>`;
+const NOTES = {k:'notes', l:'குறிப்பு · Notes', a:1};
+const CARD_F = [
+  {k:'holder', l:'கார்டில் உள்ள பெயர் · Name on card', up:1},
+  {k:'number', l:'கார்டு எண் · Card number', s:1, n:1, g:4},
+  {k:'expiry', l:'காலாவதி · Valid thru (MM/YY)', ph:'08/29'},
+  {k:'network', l:'நெட்வொர்க் · Network', o:['RuPay','Visa','Mastercard','Amex','Diners']}];
+const CATS = {
+  debit:{t:'டெபிட் கார்டு', e:'ATM / Debit cards', scan:1, f:[
+    {k:'bank', l:'வங்கி · Bank', req:1},
+    {k:'kind', l:'வகை · Type', o:['Debit','Prepaid','Forex']},
+    ...CARD_F,
+    {k:'care', l:'வாடிக்கையாளர் சேவை எண் · Customer care', tel:1}, NOTES]},
+  credit:{t:'கிரெடிட் கார்டு', e:'Credit cards + பில் நினைவூட்டல்', scan:1, f:[
+    {k:'bank', l:'வங்கி · Bank', req:1},
+    {k:'cardName', l:'கார்டு பெயர் · Card name (SimplyCLICK, Millennia…)'},
+    ...CARD_F,
+    {k:'limit', l:'கிரெடிட் லிமிட் · Credit limit ₹', m:1},
+    {k:'billAmt', l:'இந்த மாத பில் தொகை · Bill amount ₹', m:1},
+    {k:'billDue', l:'பில் கட்ட வேண்டிய தேதி · Payment due date (மாதம் தோறும் நினைவூட்டும்)', d:1},
+    {k:'care', l:'வாடிக்கையாளர் சேவை எண் · Customer care', tel:1}, NOTES]},
+  aadhaar:{t:'ஆதார்', e:'Aadhaar card', scan:1, f:[
+    {k:'name', l:'பெயர் · Name', req:1},
+    {k:'number', l:'ஆதார் எண் · Aadhaar no.', s:1, n:1, g:4},
+    {k:'dob', l:'பிறந்த தேதி · Date of birth', d:1},
+    {k:'gender', l:'பாலினம் · Gender', o:['Male','Female','Other']},
+    {k:'mobile', l:'இணைத்த மொபைல் · Linked mobile', tel:1},
+    {k:'address', l:'முகவரி · Address', a:1}, NOTES]},
+  pan:{t:'PAN', e:'PAN card', scan:1, f:[
+    {k:'name', l:'பெயர் · Name', req:1},
+    {k:'number', l:'PAN எண் · PAN no.', s:1, up:1},
+    {k:'father', l:'தந்தை பெயர் · Father’s name'},
+    {k:'dob', l:'பிறந்த தேதி · Date of birth', d:1}, NOTES]},
+  dl:{t:'டிரைவிங் லைசன்ஸ்', e:'Driving licence', scan:1, f:[
+    {k:'name', l:'பெயர் · Name', req:1},
+    {k:'number', l:'லைசன்ஸ் எண் · DL no.', s:1, up:1},
+    {k:'dob', l:'பிறந்த தேதி · Date of birth', d:1},
+    {k:'issue', l:'வழங்கிய தேதி · Issue date', d:1},
+    {k:'expiry', l:'செல்லுபடி வரை · Valid till (Non-transport)', d:1},
+    {k:'transTill', l:'Transport செல்லுபடி வரை', d:1},
+    {k:'cov', l:'வாகன வகை · Class (MCWG, LMV…)', up:1},
+    {k:'blood', l:'இரத்த வகை · Blood group', up:1},
+    {k:'rto', l:'RTO'},
+    {k:'address', l:'முகவரி · Address', a:1}, NOTES]},
+  rc:{t:'வாகன RC', e:'Vehicle registration', scan:1, f:[
+    {k:'vehicle', l:'வாகன எண் · Registration no.', req:1, up:1},
+    {k:'owner', l:'உரிமையாளர் · Owner', up:1},
+    {k:'model', l:'வாகனம் · Maker / Model'},
+    {k:'fuel', l:'எரிபொருள் · Fuel', o:['Petrol','Diesel','CNG','Electric','Hybrid']},
+    {k:'regDate', l:'பதிவு தேதி · Registration date', d:1},
+    {k:'validTill', l:'RC செல்லுபடி வரை · Valid till', d:1},
+    {k:'chassis', l:'சேசிஸ் எண் · Chassis no.', s:1, up:1},
+    {k:'engine', l:'என்ஜின் எண் · Engine no.', s:1, up:1},
+    {k:'puc', l:'புகை சான்று (PUC) வரை · Pollution cert. till', d:1},
+    {k:'tax', l:'சாலை வரி வரை · Road tax till', d:1}, NOTES]},
+  id:{t:'மற்ற அட்டைகள்', e:'Voter ID, Passport, Ration…', f:[
+    {k:'kind', l:'வகை · Type', o:['Voter ID','Passport','Ration Card','PF / UAN','ESIC','Other'], req:1},
+    {k:'name', l:'பெயர் · Name'},
+    {k:'number', l:'எண் · Number', s:1},
+    {k:'dob', l:'பிறந்த தேதி · Date of birth', d:1},
+    {k:'issue', l:'வழங்கிய தேதி · Issue date', d:1},
+    {k:'expiry', l:'காலாவதி · Valid till', d:1}, NOTES]},
+  bank:{t:'வங்கி கணக்கு', e:'Savings, FD, RD, Loan…', f:[
+    {k:'bank', l:'வங்கி · Bank', req:1},
+    {k:'acType', l:'கணக்கு வகை · Account type', o:['Savings','Current','FD','RD','PPF','Loan','Demat','Other']},
+    {k:'branch', l:'கிளை · Branch'},
+    {k:'holder', l:'கணக்கு பெயர் · Account holder'},
+    {k:'number', l:'கணக்கு எண் · Account number', s:1, n:1},
+    {k:'ifsc', l:'IFSC', up:1},
+    {k:'cif', l:'CIF / Customer ID', s:1},
+    {k:'nominee', l:'நாமினி · Nominee'},
+    {k:'mobile', l:'இணைத்த மொபைல் · Linked mobile', tel:1},
+    {k:'amount', l:'தொகை (FD/RD/Loan) · Amount ₹', m:1},
+    {k:'maturity', l:'முதிர்வு தேதி · Maturity date', d:1},
+    {k:'payFreq', l:'பணம் போடும் முறை (RD / EMI / SIP) · Repeat', o:FREQS},
+    {k:'payAmt', l:'ஒவ்வொரு முறையும் தொகை · Amount each time ₹', m:1},
+    {k:'payNext', l:'அடுத்து பணம் போட வேண்டிய தேதி · Next pay date', d:1},
+    {k:'notes', l:'குறிப்பு · Notes', a:1}]},
+  lic:{t:'LIC', e:'LIC policies', f:[
+    {k:'policyNo', l:'பாலிசி எண் · Policy no.', req:1, n:1},
+    {k:'plan', l:'திட்டம் · Plan name / no.'},
+    {k:'holder', l:'காப்பீடு பெற்றவர் · Life assured'},
+    {k:'sum', l:'காப்பீட்டுத் தொகை · Sum assured ₹', m:1},
+    {k:'premium', l:'பிரீமியம் · Premium ₹', m:1},
+    {k:'mode', l:'செலுத்தும் முறை · Mode', o:['Yearly','Half-yearly','Quarterly','Monthly','Single']},
+    {k:'nextDue', l:'அடுத்த தவணை · Next due date', d:1},
+    {k:'start', l:'தொடங்கிய தேதி · Start date', d:1},
+    {k:'maturity', l:'முதிர்வு தேதி · Maturity date', d:1},
+    {k:'nominee', l:'நாமினி · Nominee'},
+    {k:'agent', l:'ஏஜென்ட் · Agent name'},
+    {k:'agentPh', l:'ஏஜென்ட் போன் · Agent phone', tel:1},
+    {k:'notes', l:'குறிப்பு · Notes', a:1}]},
+  ins:{t:'காப்பீடு', e:'Health, vehicle, term…', f:[
+    {k:'kind', l:'வகை · Type', o:['Health','Vehicle','Term','Life','Accident','Home','Shop','Other'], req:1},
+    {k:'company', l:'நிறுவனம் · Company'},
+    {k:'policyNo', l:'பாலிசி எண் · Policy no.'},
+    {k:'holder', l:'காப்பீடு பெற்றவர் · Insured'},
+    {k:'vehicle', l:'வாகன எண் · Vehicle no.', up:1},
+    {k:'sum', l:'காப்பீட்டுத் தொகை · Sum insured ₹', m:1},
+    {k:'premium', l:'பிரீமியம் · Premium ₹', m:1},
+    {k:'insFreq', l:'எத்தனை முறை · Repeat (இல்லையென்றால் வருடம்)', o:FREQS},
+    {k:'renewal', l:'அடுத்த புதுப்பிக்கும் தேதி · Next renewal date', d:1},
+    {k:'nominee', l:'நாமினி · Nominee'},
+    {k:'contact', l:'தொடர்பு / ஏஜென்ட் · Contact', tel:1},
+    {k:'notes', l:'குறிப்பு · Notes', a:1}]},
+  rem:{t:'நினைவூட்டல்', e:'சீட்டு, வாடகை, SIP, எந்த பணமும்', f:[
+    {k:'title', l:'எதற்கு · What (சீட்டு, வாடகை…)', req:1},
+    {k:'amount', l:'தொகை · Amount ₹', m:1},
+    {k:'freq', l:'எத்தனை முறை · Repeat', o:FREQS},
+    {k:'next', l:'அடுத்த தேதி · Next date', d:1, req:1},
+    {k:'notes', l:'குறிப்பு · Notes', a:1}]},
+  other:{t:'மற்றவை', e:'Anything else', f:[
+    {k:'title', l:'தலைப்பு · Title', req:1},
+    {k:'value', l:'எண் / விவரம் · Number / detail', s:1},
+    {k:'notes', l:'குறிப்பு · Notes', a:1}]}
+};
+const ORDER = Object.keys(CATS);
+
+/* ---------- helpers ---------- */
+const parseD = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], m[2]-1, +m[3]) : null; };
+const today0 = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const isoL = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const dfmt = s => { const d = parseD(s); return d ? `${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}` : s; };
+const money = v => { const n = Number(String(v).replace(/[,\s₹]/g,'')); return isFinite(n) && String(v).trim() !== '' ? '₹' + n.toLocaleString('en-IN') : v; };
+const raw = v => String(v ?? '').replace(/\s/g,'');
+const mask = v => v ? '•••• ' + raw(v).slice(-4) : '';
+const grp = (v, g) => g ? raw(v).replace(new RegExp(`(.{${g}})(?=.)`,'g'), '$1 ') : v;
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8);
+
+function titleOf(it){ const f = it.f;
+  return ({debit:[f.bank, f.kind && f.kind !== 'Debit' ? f.kind : 'டெபிட்'].filter(Boolean).join(' · '), credit:[f.bank, f.cardName || 'கிரெடிட்'].filter(Boolean).join(' · '),
+    aadhaar:'ஆதார் · ' + (f.name || ''), pan:'PAN · ' + (f.name || ''), dl:'லைசன்ஸ் · ' + (f.name || ''), rc:[f.vehicle, f.model].filter(Boolean).join(' · '),
+    id:[f.kind || 'ID', f.name].filter(Boolean).join(' · '), bank:[f.bank, f.acType].filter(Boolean).join(' · '),
+    lic:f.plan ? 'LIC · ' + f.plan : 'LIC ' + (f.policyNo || ''), ins:[f.company, f.kind].filter(Boolean).join(' · '), rem:f.title, other:f.title})[it.c] || '—'; }
+
+/* ---------- payment reminders ---------- */
+function payOf(it){
+  const f = it.f; let k, fq, a, lab;
+  if (it.c === 'lic'){ k = 'nextDue'; fq = f.mode; a = f.premium; lab = 'LIC தவணை'; }
+  else if (it.c === 'bank'){ k = 'payNext'; fq = f.payFreq; a = f.payAmt; lab = ({RD:'RD பணம் போட', Loan:'EMI / கடன் தவணை', PPF:'PPF பணம் போட'})[f.acType] || 'வங்கியில் பணம் போட'; }
+  else if (it.c === 'ins'){ k = 'renewal'; fq = f.insFreq || 'Yearly'; a = f.premium; lab = 'காப்பீடு புதுப்பிப்பு'; }
+  else if (it.c === 'rem'){ k = 'next'; fq = f.freq; a = f.amount; lab = f.title; }
+  else if (it.c === 'credit'){ k = 'billDue'; fq = 'Monthly'; a = f.billAmt; lab = 'கிரெடிட் கார்டு பில்'; }
+  else return null;
+  if (!f[k]) return null;
+  return {k, date: f[k], freq: fq || '', months: FMAP[fq] || 0, amt: a || '', lab};
+}
+function addMonths(s, n, day){
+  const d = parseD(s), y = d.getFullYear(), m = d.getMonth() + n;
+  const lastDay = new Date(y, m + 1, 0).getDate();
+  return isoL(new Date(y, m, Math.min(day || d.getDate(), lastDay)));
+}
+const daysTo = s => Math.round((parseD(s) - today0()) / 864e5);
+const whenTxt = n => n < 0 ? (-n) + ' நாள் தாமதம்!' : n === 0 ? 'இன்றே!' : n === 1 ? 'நாளை' : n + ' நாளில்';
+async function markPaid(id){
+  const it = data.items.find(i => i.id === id), p = it && payOf(it); if (!p) return;
+  it.anchor ||= {}; const day = it.anchor[p.k] || parseD(p.date).getDate(); it.anchor[p.k] = day;
+  it.pays ||= []; it.pays.unshift({due: p.date, paid: isoL(new Date()), amt: p.amt}); it.pays = it.pays.slice(0, 36);
+  if (p.months) it.f[p.k] = addMonths(p.date, p.months, day); else delete it.f[p.k];
+  it.up = Date.now(); await persist();
+  toast(p.months ? `✓ பதிவு ஆனது. அடுத்த தேதி ${dfmt(it.f[p.k])}` : '✓ பதிவு ஆனது');
+}
+async function unPaid(id){
+  const it = data.items.find(i => i.id === id); if (!it?.pays?.length) return;
+  const last = it.pays.shift(), k = ({lic:'nextDue', bank:'payNext', ins:'renewal', rem:'next', credit:'billDue'})[it.c];
+  it.f[k] = last.due; it.up = Date.now(); await persist(); toast('திரும்பப் பெறப்பட்டது');
+}
+function gcal(it){
+  const p = payOf(it); if (!p) return '';
+  const d = parseD(p.date), d2 = new Date(d); d2.setDate(d2.getDate() + 1);
+  const ymd = x => isoL(x).replace(/-/g, '');
+  const text = `${p.lab} – ${titleOf(it)}${p.amt ? ' ' + money(p.amt) : ''}`;
+  let u = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(text)}&dates=${ymd(d)}/${ymd(d2)}&details=${encodeURIComponent('என் வாலெட் நினைவூட்டல்')}`;
+  if (p.months) u += '&recur=' + encodeURIComponent(`RRULE:FREQ=MONTHLY;INTERVAL=${p.months}`);
+  return u;
+}
+function lineOf(it){ const f = it.f;
+  switch(it.c){
+    case 'debit': return [mask(f.number), f.expiry && 'Exp ' + f.expiry, f.network].filter(Boolean).join('  ·  ');
+    case 'credit': return [mask(f.number), f.billDue && 'பில் ' + dfmt(f.billDue), f.expiry && 'Exp ' + f.expiry].filter(Boolean).join('  ·  ');
+    case 'aadhaar': case 'pan': return [mask(f.number), f.dob && dfmt(f.dob)].filter(Boolean).join('  ·  ');
+    case 'dl': return [mask(f.number), f.expiry && 'வரை ' + dfmt(f.expiry), f.cov].filter(Boolean).join('  ·  ');
+    case 'rc': return [f.owner, f.puc && 'PUC ' + dfmt(f.puc), f.fuel].filter(Boolean).join('  ·  ');
+    case 'id': return mask(f.number);
+    case 'bank': return [mask(f.number), f.payNext && 'பணம் ' + dfmt(f.payNext), f.ifsc].filter(Boolean).join('  ·  ');
+    case 'rem': return [f.amount && money(f.amount), f.next ? dfmt(f.next) : 'முடிந்தது', FTA[f.freq]].filter(Boolean).join('  ·  ');
+    case 'lic': return [f.policyNo, f.nextDue && 'தவணை ' + dfmt(f.nextDue), f.premium && money(f.premium)].filter(Boolean).join('  ·  ');
+    case 'ins': return [f.policyNo, f.vehicle, f.renewal && 'புதுப்பிப்பு ' + dfmt(f.renewal)].filter(Boolean).join('  ·  ');
+    default: return f.value ? mask(f.value) : (f.notes || '').slice(0, 60);
+  } }
+
+function duesList(){
+  const out = [], t0 = today0();
+  const add = (it, d, lab, pay) => { if (!d) return; const n = Math.round((d - t0) / 864e5); if (n <= 30 && (pay || n >= -60)) out.push({it, lab, n, pay, ds: isoL(d)}); };
+  for (const it of data.items){ const f = it.f;
+    const p = payOf(it); if (p) add(it, parseD(p.date), p.lab, p);
+    if (it.c === 'lic') add(it, parseD(f.maturity), 'LIC முதிர்வு');
+    if (it.c === 'id') add(it, parseD(f.expiry), (f.kind || 'அட்டை') + ' காலாவதி');
+    if (it.c === 'dl'){ add(it, parseD(f.expiry), 'லைசன்ஸ் காலாவதி'); add(it, parseD(f.transTill), 'Transport லைசன்ஸ் காலாவதி'); }
+    if (it.c === 'rc'){ add(it, parseD(f.validTill), 'RC காலாவதி'); add(it, parseD(f.puc), 'புகை சான்று (PUC)'); add(it, parseD(f.tax), 'சாலை வரி'); }
+    if (it.c === 'bank') add(it, parseD(f.maturity), 'முதிர்வு');
+    if ((it.c === 'debit' || it.c === 'credit') && f.expiry){ const m = /^(\d{1,2})\s*\/\s*(\d{2,4})$/.exec(f.expiry.trim()); if (m){ let y = +m[2]; if (y < 100) y += 2000; add(it, new Date(y, +m[1], 0), 'கார்டு காலாவதி'); } }
+  }
+  return out.sort((a,b) => a.n - b.n);
+}
+
+/* ---------- render ---------- */
+function render(){
+  if (!data) return;
+  const cnt = c => data.items.filter(i => c === 'all' || i.c === c).length;
+  $('#chips').innerHTML = ['all', ...ORDER].map(c =>
+    `<button class="chip${filter === c ? ' on' : ''}" data-act="filter" data-c="${c}">${c === 'all' ? 'எல்லாம்' : CATS[c].t}<b>${cnt(c)}</b></button>`).join('');
+  const dl = duesList();
+  $('#dues').innerHTML = dueBlocks(dl);
+  const ql = q.trim().toLowerCase();
+  const items = data.items.filter(i => (filter === 'all' || i.c === filter) &&
+      (!ql || [titleOf(i), i.who, CATS[i.c].t, ...Object.values(i.f)].join(' ').toLowerCase().includes(ql) || raw(Object.values(i.f).join('')).toLowerCase().includes(raw(ql))))
+    .sort((a,b) => ORDER.indexOf(a.c) - ORDER.indexOf(b.c) || titleOf(a).localeCompare(titleOf(b)));
+  $('#list').innerHTML = items.length ? items.map(i =>
+    `<button class="tile ${i.c}" data-act="open" data-id="${esc(i.id)}"><span class="ic">${svg(i.c)}</span><span class="tx"><div class="t1">${esc(titleOf(i))}${i.who ? `<span class="who">${esc(i.who)}</span>` : ''}</div><div class="t2">${esc(lineOf(i)) || '&nbsp;'}</div></span></button>`).join('')
+    : data.items.length ? `<div class="empty"><strong>எதுவும் கிடைக்கவில்லை</strong>வேறு வார்த்தையில் தேடவும்.</div>`
+    : `<div class="empty"><strong>வாலெட் காலியாக உள்ளது</strong>கீழே உள்ள “+ சேர்” அழுத்தி முதல் கார்டு / பாலிசியை சேர்க்கவும்.</div>`;
+}
+
+function dueRow(d){
+  const name = d.it.c === 'rem' ? esc(d.lab) : `${esc(d.lab)} — ${esc(titleOf(d.it))}`;
+  const amt = d.pay?.amt ? ' · ' + esc(money(d.pay.amt)) : '';
+  return `<div class="due"><button class="dn" data-act="open" data-id="${esc(d.it.id)}"><b>${name}</b><small>${esc(dfmt(d.ds))}${amt}${d.it.who ? ' · ' + esc(d.it.who) : ''}</small></button><span class="dw">${whenTxt(d.n)}</span>${d.pay ? `<button class="pd" data-act="paid" data-id="${esc(d.it.id)}">✓ போட்டாச்சு</button>` : ''}</div>`;
+}
+function dueBlocks(dl){
+  if (!dl.length) return '';
+  const now = dl.filter(d => d.n <= 0), week = dl.filter(d => d.n > 0 && d.n <= 7), later = dl.filter(d => d.n > 7);
+  return (now.length ? `<div class="dues hot"><h3>இன்று / தாமதம் — உடனே கட்ட வேண்டியவை</h3>${now.map(dueRow).join('')}</div>` : '') +
+    (week.length ? `<div class="dues wk"><h3>இந்த வாரம் · Next 7 days</h3>${week.map(dueRow).join('')}</div>` : '') +
+    (later.length ? `<div class="dues lt"><h3>30 நாளுக்குள் · Coming up</h3>${later.map(dueRow).join('')}</div>` : '');
+}
+function todaySheet(){
+  const dl = duesList().filter(d => d.n <= 1);
+  if (!dl.length) return;
+  sheet(head('இன்று கவனிக்க வேண்டியவை 🔔') + `<p class="note">இவற்றுக்கு பணம் கட்ட வேண்டிய தேதி இன்று / நாளை அல்லது ஏற்கனவே தாண்டிவிட்டது.</p><div class="dues hot">${dl.map(dueRow).join('')}</div><button class="btn ghost" data-act="close" style="margin-top:8px">சரி · OK</button>`);
+}
+
+/* ---------- sheet ---------- */
+function sheet(html){ $('#shc').innerHTML = html; $('#sheet').classList.remove('hide'); $('#shc').scrollTop = 0; }
+function closeSheet(){ $('#sheet').classList.add('hide'); $('#shc').innerHTML = ''; freeUrls(); formAtt = {}; formDel = []; }
+const head = t => `<div class="shh"><h3>${t}</h3><button class="ib" data-act="close" aria-label="மூடு · Close">✕</button></div>`;
+let tt; function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.remove('hide'); clearTimeout(tt); tt = setTimeout(() => t.classList.add('hide'), 2600); }
+
+const scanBar = to => `<div class="scanbar"><button type="button" class="btn" data-act="scan" data-src="cam" data-to="${to}">📷 ஃபோட்டோ எடு</button><button type="button" class="btn ghost" data-act="scan" data-src="gal" data-to="${to}">🖼 கேலரியிலிருந்து</button></div>`;
+function pickCat(msg, only, pre){
+  pending = pre || null; pendingAtt = null;
+  const list = only || ORDER;
+  sheet(head(msg || 'என்ன சேர்க்க வேண்டும்?') +
+    (only ? '' : `<p class="note" style="margin:0 0 4px">கார்டு / ஆதார் / PAN / லைசன்ஸ் / RC — ஃபோட்டோ எடுத்தால் தானாக கண்டுபிடித்து நிரப்பும்:</p>${scanBar('new')}<div class="scanst" id="scanst"></div><p class="note" style="margin:14px 0 0">அல்லது வகையை தேர்ந்தெடுங்கள்:</p>`) +
+    `<div class="cats">${list.map(c =>
+    `<button class="cat" data-act="new" data-c="${c}">${svg(c)}<b>${CATS[c].t}</b><small>${CATS[c].e}</small></button>`).join('')}</div>`);
+}
+
+function form(c, it, pre, att){
+  if (!att) freeUrls(); formDel = [];
+  formAtt = att || {}; if (it && !att) for (const m of it.att || []) formAtt[m.side] = {id: m.id, type: m.type};
+  pending = null; pendingAtt = null;
+  const f = it ? it.f : (pre || {}), auto = !it && pre ? pre : {}, whos = [...new Set(data.items.map(i => i.who).filter(Boolean))];
+  const fld = x => {
+    const v = esc(f[x.k] ?? ''), id = 'fx_' + x.k;
+    let inp;
+    if (x.o) inp = `<select class="in" id="${id}"><option value="">—</option>${x.o.map(o => `<option${f[x.k] === o ? ' selected' : ''}>${o}</option>`).join('')}</select>`;
+    else if (x.a) inp = `<textarea class="in${auto[x.k] ? ' auto' : ''}" id="${id}">${v}</textarea>`;
+    else inp = `<input class="in${auto[x.k] ? ' auto' : ''}" id="${id}" value="${v}" autocomplete="off" ${x.d ? 'type="date"' : x.tel ? 'type="tel" inputmode="tel"' : 'type="text"'}${x.n || x.m ? ' inputmode="numeric"' : ''}${x.ph ? ` placeholder="${x.ph}"` : ''}${x.up ? ' style="text-transform:uppercase"' : ''}>`;
+    return `<label class="f"><span>${x.l}${x.req ? ' *' : ''}</span>${inp}</label>`;
+  };
+  sheet(head((it ? 'மாற்று · Edit — ' : 'புதிய · New — ') + CATS[c].t) +
+    (c === 'debit' || c === 'credit' ? `<div class="warn">CVV, ATM PIN, OTP, நெட்பேங்கிங் பாஸ்வேர்டு இவற்றை இங்கே சேமிக்க வேண்டாம். கார்டின் பின்பக்க படம் எடுத்தால் CVV தெரியும் — அதை மறைத்து எடுக்கவும்.</div>` : '') +
+    (Object.keys(auto).length ? `<div class="warn" style="border-color:var(--sky)">📷 ஃபோட்டோவிலிருந்து ${Object.keys(auto).length} விவரங்கள் நிரப்பப்பட்டன (நீல கோடு). OCR தவறு செய்யலாம் — ஒவ்வொன்றையும் சரிபார்த்து சேமிக்கவும்.</div>` : '') +
+    `<form id="ef" data-c="${c}" data-id="${it ? esc(it.id) : ''}" autocomplete="off">
+     <label class="f"><span>யாருடையது · Whose (நான், அனிதா, தம்பி…)</span><input class="in" id="fx__who" list="whol" value="${esc(it?.who ?? '')}" autocomplete="off"><datalist id="whol">${whos.map(w => `<option value="${esc(w)}">`).join('')}</datalist></label>
+     <div class="docs"><h4>ஆவணம் · Photos / PDF${CATS[c].scan ? ' — படம் சேர்த்தால் காலி இடங்கள் தானாக நிரம்பும்' : ''}</h4><div class="slots" id="slots"></div><div class="scanst" id="fst"></div></div>
+     ${CATS[c].f.map(fld).join('')}
+     <div class="btns"><button type="button" class="btn ghost" data-act="close">ரத்து · Cancel</button><button class="btn" type="submit">சேமி · Save</button></div></form>`);
+  drawSlots();
+}
+
+async function saveForm(e){
+  e.preventDefault();
+  const fm = e.target, c = fm.dataset.c, id = fm.dataset.id, f = {};
+  for (const x of CATS[c].f){ let v = ($('#fx_' + x.k)?.value ?? '').trim(); if (x.up) v = v.toUpperCase(); if (v) f[x.k] = v; }
+  const miss = CATS[c].f.find(x => x.req && !f[x.k]);
+  if (miss){ toast(miss.l.split(' · ')[0] + ' தேவை'); return; }
+  const who = $('#fx__who').value.trim();
+  const sb = fm.querySelector('button[type=submit]'); sb.disabled = true; sb.textContent = 'சேமிக்கிறது…';
+  let it;
+  if (id){ it = data.items.find(i => i.id === id); const d0 = payOf(it)?.date; Object.assign(it, {f, who, up: Date.now()}); if (payOf(it)?.date !== d0) delete it.anchor; }
+  else { it = {id: uid(), c, who, f, at: Date.now(), up: Date.now()}; data.items.push(it); }
+  let warnMsg = '';
+  try { await saveAtts(it); } catch(_){ warnMsg = ' (படங்களை சேமிக்க முடியவில்லை)'; }
+  await persist(); closeSheet(); render(); toast('சேமிக்கப்பட்டது ✓' + warnMsg);
+}
+
+function detail(id){
+  const it = data.items.find(i => i.id === id); if (!it) return;
+  const rows = CATS[it.c].f.filter(x => it.f[x.k]).map(x => {
+    const v = it.f[x.k], shown = x.s ? mask(v) : x.d ? dfmt(v) : x.m ? money(v) : x.g ? grp(v, x.g) : FTA[v] ? `${v} · ${FTA[v]}` : v;
+    return `<div class="row"><div><div class="k">${x.l}</div><div class="v" data-v="${esc(x.k)}">${esc(shown)}</div></div><div class="acts">${x.s ? `<button class="sm" data-act="reveal" data-k="${esc(x.k)}" aria-label="காட்டு">காட்டு</button>` : ''}${!x.a && !x.o ? `<button class="sm" data-act="copy" data-k="${esc(x.k)}" aria-label="காப்பி">காப்பி</button>` : ''}</div></div>`;
+  }).join('');
+  const p = payOf(it), n = p ? daysTo(p.date) : 0;
+  const box = p ? `<div class="paybox"><div class="note">${esc(p.lab)} · ${esc(FTA[p.freq] || 'ஒரே முறை')}</div>
+      <div class="big">${esc(dfmt(p.date))}${p.amt ? ' · ' + esc(money(p.amt)) : ''}</div>
+      <div style="color:${n <= 0 ? 'var(--pk)' : 'var(--sky)'};font-weight:700">${whenTxt(n)}</div>
+      <div class="btns"><a class="btn ghost" href="${esc(gcal(it))}" target="_blank" rel="noopener">📅 Calendar-ல் சேர்</a><button class="btn" data-act="paid" data-id="${esc(id)}">✓ பணம் போட்டாச்சு</button></div></div>`
+    : (['lic','bank','ins','rem'].includes(it.c) && it.pays?.length ? `<div class="paybox"><div class="big">எல்லா தவணையும் முடிந்தது ✓</div></div>` : '');
+  const hist = it.pays?.length ? `<h4 class="sec">கட்டிய விவரம் · Payment history</h4><ul class="hist">${it.pays.map((h, i) =>
+      `<li><span>தேதி ${esc(dfmt(h.due))} → கட்டியது ${esc(dfmt(h.paid))}</span><span>${esc(h.amt ? money(h.amt) : '')}${i === 0 ? ` <button class="sm" data-act="unpaid" data-id="${esc(id)}">தவறு? திரும்ப</button>` : ''}</span></li>`).join('')}</ul>` : '';
+  const att = it.att || [], hasImg = att.some(m => m.side !== 'pdf'), hasPdf = att.some(m => m.side === 'pdf');
+  const docs = att.length ? `<h4 class="sec">ஆவணம் · Photos / PDF</h4><div id="atts" class="atts"><p class="note">திறக்கிறது…</p></div>
+      <div class="btns">${hasImg ? `<button class="btn" data-act="exp" data-w="img" data-id="${esc(id)}">📄 PDF-ஆக சேமி${att.filter(m => m.side !== 'pdf').length > 1 ? ' (இரண்டு பக்கமும்)' : ''}</button>` : ''}${hasPdf ? `<button class="btn${hasImg ? ' ghost' : ''}" data-act="exp" data-w="orig" data-id="${esc(id)}">📄 அசல் PDF சேமி</button>` : ''}</div>`
+    : `<p class="note" style="margin-top:14px">படம் / PDF இல்லை — “மாற்று” அழுத்தி முன்பக்கம், பின்பக்கம், PDF சேர்க்கலாம்.</p>`;
+  sheet(head(esc(titleOf(it)) + (it.who ? ` <span class="who">${esc(it.who)}</span>` : '')) + box +
+    `<div id="dv" data-id="${esc(id)}">${rows || '<p class="note">விவரம் இல்லை</p>'}</div>${docs}${hist}
+     <div class="btns"><button class="btn ghost" data-act="del" data-id="${esc(id)}" id="delb">நீக்கு · Delete</button><button class="btn" data-act="edit" data-id="${esc(id)}">மாற்று · Edit</button></div>
+     <p class="note">கடைசியாக மாற்றியது: ${new Date(it.up || it.at).toLocaleString('en-IN')}</p>`);
+  viewAtts(it);
+}
+
+function settings(){
+  const lm = data.settings?.lockMin || 3;
+  sheet(head('அமைப்புகள் · Settings') + `
+    <h4 class="sec">பேக்அப் · Backup</h4>
+    <p class="note">போன் மாற்றினாலோ, பிரவுசர் டேட்டா அழிந்தாலோ இது தேவை. கீழே உள்ள பேக்அப் வரிகள் உங்கள் PIN-ஆல் பூட்டப்பட்டவை. இதை காப்பி செய்து Google Keep / Notes / உங்களுக்கே ஒரு மெசேஜாக பத்திரமாக வைத்துக்கொள்ளுங்கள். PIN இல்லாமல் படிக்க முடியாது. அதனால் நீளமான PIN (8+ எழுத்து) பாதுகாப்பானது.</p>
+    <button class="btn" data-act="mkbackup">பேக்அப் உருவாக்கு · Create backup</button>
+    <textarea class="in hide" id="bk" readonly style="margin-top:10px;font-size:12px"></textarea>
+    <button class="btn ghost hide" id="bkc" data-act="copybk" style="margin-top:8px">காப்பி · Copy</button>
+    <h4 class="sec">முழு பேக்அப் ஃபைல் (படங்கள், PDF சேர்த்து)</h4>
+    <p class="note">மேலே உள்ள வரிகளில் படங்கள் இருக்காது. படங்களுடன் சேர்த்து ஒரு .txt ஃபைலாக போனில் சேமிக்க இதை அழுத்தவும். இதுவும் PIN-ஆல் பூட்டப்பட்டது.</p>
+    <button class="btn" data-act="fullbk">💾 முழு பேக்அப் ஃபைல் சேமி</button>
+    <button class="btn ghost" data-act="restore" style="margin-top:10px">பேக்அப்பிலிருந்து சேர் · Restore</button>
+
+    <h4 class="sec">PIN மாற்று · Change PIN</h4>
+    <form id="cp" autocomplete="off">
+      <input class="in" id="cp0" type="password" inputmode="numeric" placeholder="இப்போதைய PIN" aria-label="Current PIN" style="margin-bottom:8px">
+      <input class="in" id="cp1" type="password" inputmode="numeric" placeholder="புதிய PIN (குறைந்தது 6)" aria-label="New PIN" style="margin-bottom:8px">
+      <input class="in" id="cp2" type="password" inputmode="numeric" placeholder="புதிய PIN மீண்டும்" aria-label="Confirm new PIN" style="margin-bottom:8px">
+      <button class="btn" type="submit">PIN மாற்று</button>
+    </form>
+
+    <h4 class="sec">தானாக பூட்டு · Auto-lock</h4>
+    <select class="in" id="lockmin" data-act="lockmin">${[1,3,5,10].map(m => `<option value="${m}"${m === lm ? ' selected' : ''}>${m} நிமிடம் பயன்படுத்தாவிட்டால்</option>`).join('')}</select>
+
+    <h4 class="sec">எல்லாம் அழி · Delete everything</h4>
+    <p class="note">இந்த போனில் உள்ள எல்லா விவரமும் நிரந்தரமாக அழியும்.</p>
+    <button class="btn red" data-act="wipe" id="wipeb">எல்லாம் அழி</button>`);
+}
+
+function restoreSheet(){
+  sheet(head('பேக்அப்பிலிருந்து மீட்டெடு · Restore') + `
+    <p class="note">${data ? 'பேக்அப்பில் உள்ள விவரங்கள் இப்போதுள்ளவற்றோடு சேர்க்கப்படும் (ஏற்கனவே உள்ளவை மாறாது). உங்கள் இப்போதைய PIN அப்படியே இருக்கும்.' : 'பேக்அப் எடுத்தபோது இருந்த PIN-ஐ போடவும். அதுவே இனி இந்த போனின் PIN.'}</p>
+    <form id="rf" autocomplete="off">
+      <label class="f"><span>பேக்அப் வரிகளை ஒட்டவும் · Paste backup</span><textarea class="in" id="rtx" style="font-size:12px"></textarea></label>
+      <label class="f"><span>அல்லது பேக்அப் ஃபைல் (.txt) · or file</span><input class="in" id="rfile" type="file" accept=".txt,text/plain"></label>
+      <label class="f"><span>பேக்அப்பின் PIN · Backup PIN</span><input class="in" id="rpin" type="password" inputmode="numeric"></label>
+      <button class="btn" type="submit">மீட்டெடு · Restore</button>
+    </form>`);
+}
+
+async function doRestore(e){
+  e.preventDefault();
+  let t = $('#rtx').value.trim();
+  const file = $('#rfile').files[0];
+  if (!t && file) t = (await file.text()).trim();
+  let blob, files = [];
+  try {
+    if (t.startsWith('MYWALLET2')){ const j = JSON.parse(t.slice(t.indexOf('{'))); blob = j.vault; files = j.files || []; }
+    else { t = t.replace(/\s/g, ''); if (t.startsWith('MYWALLET1:')) t = t.slice(10); blob = JSON.parse(atob(t)); }
+    if (!blob?.ct) throw 0;
+  } catch(_){ toast('பேக்அப் வரிகள் சரியில்லை'); return; }
+  const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'சரிபார்க்கிறது…';
+  try {
+    const r = await unseal(blob, $('#rpin').value); migrate(r.obj);
+    const fmap = Object.fromEntries(files.map(x => [x.id, x]));
+    if (data){
+      const have = new Set(data.items.map(i => i.id)); let n = 0;
+      for (const it of r.obj.items || []) if (!have.has(it.id)){
+        for (const m of it.att || []){ const x = fmap[m.id]; if (!x) continue; try { const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv: ub(x.iv)}, r.k, ub(x.ct)); await fput(m.id, await encBuf(pt)); } catch(_){} }
+        it.att = (it.att || []).filter(m => fmap[m.id]); data.items.push(it); n++; }
+      await persist(); closeSheet(); render(); toast(n + ' விவரங்கள் சேர்க்கப்பட்டன ✓');
+    } else {
+      key = r.k; salt = r.s; data = r.obj; data.settings ||= {lockMin:3};
+      for (const x of files) await fput(x.id, {iv: ub(x.iv), ct: ub(x.ct).buffer}).catch(() => {});
+      await persist(); closeSheet(); enter(); toast('மீட்டெடுக்கப்பட்டது ✓');
+    }
+  } catch(_){ btn.disabled = false; btn.textContent = 'மீட்டெடு · Restore'; toast('PIN தவறு அல்லது பேக்அப் சரியில்லை'); }
+}
+
+async function changePin(e){
+  e.preventDefault();
+  const p0 = $('#cp0').value, p1 = $('#cp1').value, p2 = $('#cp2').value;
+  if (p1.length < 6){ toast('புதிய PIN குறைந்தது 6 எழுத்து'); return; }
+  if (p1 !== p2){ toast('புதிய PIN இரண்டும் ஒன்றாக இல்லை'); return; }
+  try { await unseal(stored(), p0); } catch(_){ toast('இப்போதைய PIN தவறு'); return; }
+  toast('PIN மாற்றுகிறது…');
+  const ns = crypto.getRandomValues(new Uint8Array(16)), nk = await derive(p1, ns), re = [];
+  try { for (const id of await fkeys()){ const pt = await decFile(id); if (pt) re.push([id, await encBuf(pt, nk)]); } } catch(_){}
+  for (const [id, v] of re) await fput(id, v);
+  salt = ns; key = nk;
+  await persist(); closeSheet(); toast('PIN மாற்றப்பட்டது ✓ — புதிய பேக்அப் எடுக்கவும்');
+}
+
+/* ---------- documents: encrypted photo / PDF store (IndexedDB) ---------- */
+let idb = null, DL = null, formAtt = {}, formDel = [], pending = null, pendingAtt = null, pickTarget = null, urls = [];
+(async () => { try { DL = await window.claude?.use?.('downloads'); } catch(_){ DL = null; } })();
+function idbOpen(){
+  if (!idb) idb = new Promise((res, rej) => { try { const r = indexedDB.open('mywallet', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch(e){ rej(e); } });
+  return idb;
+}
+async function idbDo(mode, fn){
+  const db = await idbOpen();
+  return new Promise((res, rej) => { const tx = db.transaction('files', mode), r = fn(tx.objectStore('files')); let out; if (r) r.onsuccess = () => { out = r.result; }; tx.oncomplete = () => res(out); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); });
+}
+const fput = (id, v) => idbDo('readwrite', s => s.put(v, id));
+const fget = id => idbDo('readonly', s => s.get(id));
+const fdel = id => idbDo('readwrite', s => s.delete(id)).catch(() => {});
+const fkeys = () => idbDo('readonly', s => s.getAllKeys());
+const fclear = () => idbDo('readwrite', s => s.clear()).catch(() => {});
+async function encBuf(buf, k = key){ const iv = crypto.getRandomValues(new Uint8Array(12)); return {iv, ct: await crypto.subtle.encrypt({name:'AES-GCM', iv}, k, buf)}; }
+async function decFile(id, k = key){ const v = await fget(id); return v ? crypto.subtle.decrypt({name:'AES-GCM', iv: v.iv}, k, v.ct) : null; }
+const LIB = p => new URL(p, location.href).href;
+const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('load ' + src)); document.head.appendChild(s); });
+const mkUrl = (buf, type) => { const u = URL.createObjectURL(new Blob([buf], {type})); urls.push(u); return u; };
+function freeUrls(){ for (const u of urls) URL.revokeObjectURL(u); urls = []; }
+
+async function toCanvas(src, max){
+  let im;
+  try { im = await createImageBitmap(src, {imageOrientation:'from-image'}); }
+  catch(_){ im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(src); }); }
+  const w = im.width || im.naturalWidth, h = im.height || im.naturalHeight, s = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
+  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return c;
+}
+const canvasBlob = (c, q = .85) => new Promise(r => c.toBlob(r, 'image/jpeg', q));
+
+/* ---------- PDF (pdf.js, self-hosted) ---------- */
+async function pdfjs(){ if (!window.pdfjsLib) await loadScript(LIB('lib/pdf.min.js')); pdfjsLib.GlobalWorkerOptions.workerSrc = LIB('lib/pdf.worker.min.js'); return pdfjsLib; }
+async function openPdf(buf, pass){ const lib = await pdfjs(); return lib.getDocument({data: new Uint8Array(buf.slice(0)), password: pass || undefined, isEvalSupported:false}).promise; }
+async function pdfCanvases(doc, max, scale){
+  const out = [];
+  for (let i = 1; i <= Math.min(doc.numPages, max); i++){ const pg = await doc.getPage(i), vp = pg.getViewport({scale}); const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; await pg.render({canvasContext: c.getContext('2d'), viewport: vp}).promise; out.push(c); }
+  return out;
+}
+async function pdfText(doc, max = 2){
+  const out = [];
+  for (let i = 1; i <= Math.min(doc.numPages, max); i++){
+    const tc = await (await doc.getPage(i)).getTextContent(), rows = {};
+    for (const it of tc.items){ if (!it.str.trim()) continue; const y = Math.round(it.transform[5] / 3); (rows[y] ||= []).push([it.transform[4], it.str]); }
+    Object.keys(rows).map(Number).sort((a, b) => b - a).forEach(y => out.push(rows[y].sort((a, b) => a[0] - b[0]).map(x => x[1]).join(' ')));
+  }
+  return out.join('\n');
+}
+function askPass(st, wrong){
+  return new Promise(res => {
+    st.innerHTML = `<div>${wrong ? '<b>தவறான கடவுச்சொல்.</b> ' : ''}இந்த PDF-க்கு கடவுச்சொல் உள்ளது. e-Aadhaar என்றால்: பெயரின் முதல் 4 எழுத்து (CAPITAL) + பிறந்த வருடம் — உதா: RAVI1985</div><div class="scanbar"><input class="in" id="ppw" type="password" autocomplete="off" aria-label="PDF password"><button type="button" class="btn" id="ppok">திற</button></div>`;
+    $('#ppok').onclick = () => res($('#ppw').value);
+  });
+}
+
+/* ---------- OCR (tesseract.js, runs on the phone) ---------- */
+let tw = null, ocrProg = null;
+async function seedLang(){
+  // tesseract.js reads its language model from its own IndexedDB cache ('keyval-store'); fill it from our own file once
+  const db = await new Promise((res, rej) => { const r = indexedDB.open('keyval-store'); r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('keyval')) r.result.createObjectStore('keyval'); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const has = await new Promise(res => { try { const g = db.transaction('keyval').objectStore('keyval').get('./eng.traineddata'); g.onsuccess = () => res(!!g.result); g.onerror = () => res(false); } catch(_){ res(false); } });
+  if (!has){
+    ocrProg && ocrProg({status:'loading model', progress:.2});
+    const u8 = ub((await (await fetch(LIB('tess/eng.traineddata.gz.txt'))).text()).trim());
+    await new Promise((res, rej) => { const tx = db.transaction('keyval', 'readwrite'); tx.objectStore('keyval').put(u8, './eng.traineddata'); tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+  }
+  db.close();
+}
+async function ocr(canvas){
+  if (!tw){
+    if (!window.Tesseract) await loadScript(LIB('tess/tesseract.min.js'));
+    await seedLang();
+    const base = LIB('tess/').replace(/\/$/, '');
+    tw = await Tesseract.createWorker('eng', 1, {workerPath: base + '/worker.min.js', corePath: base, langPath: base, gzip:false, workerBlobURL:false, logger: m => ocrProg && ocrProg(m)});
+  }
+  const g = document.createElement('canvas'); g.width = canvas.width; g.height = canvas.height;
+  const x = g.getContext('2d'); x.filter = 'grayscale(1) contrast(1.35)'; x.drawImage(canvas, 0, 0);
+  return (await tw.recognize(g)).data.text;
+}
+function status(st, msg, pct){ if (!st) return; st.innerHTML = esc(msg) + (pct != null ? `<div class="prog"><i style="width:${Math.round(pct * 100)}%"></i></div>` : ''); }
+async function extract(file, isPdf, st, pass){
+  if (isPdf){
+    const buf = await file.arrayBuffer(); let doc, wrong = false;
+    for (;;){
+      try { doc = await openPdf(buf, pass); break; }
+      catch(e){ if (e?.name !== 'PasswordException') throw e; pass = await askPass(st, wrong); wrong = true; status(st, 'PDF திறக்கிறது…'); }
+    }
+    let text = await pdfText(doc);
+    if (text.replace(/[^A-Za-z0-9]/g, '').length < 40){ status(st, 'PDF படத்தை படிக்கிறது…', .1); ocrProg = m => m.status === 'recognizing text' && status(st, 'படிக்கிறது…', m.progress); text = (await Promise.all((await pdfCanvases(doc, 1, 2.5)).map(ocr))).join('\n'); }
+    return {text, pass};
+  }
+  status(st, 'படத்தை தயார் செய்கிறது…', .05);
+  ocrProg = m => { if (m.status === 'recognizing text') status(st, 'எழுத்துகளை படிக்கிறது…', .3 + .7 * m.progress); else if (/load|initializ/.test(m.status)) status(st, 'OCR கருவி ஏற்றுகிறது (முதல் முறை ~10 MB)…', .05 + .25 * (m.progress || 0)); };
+  return {text: await ocr(await toCanvas(file, 2000))};
+}
+
+/* ---------- parsers: Indian cards & documents ---------- */
+const lines = t => t.split(/\r?\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+const isoDMY = (d, m, y) => { d = +d; m = +m; y = +y; return (m < 1 || m > 12 || d < 1 || d > 31 || y < 1900 || y > 2100) ? '' : `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; };
+const datesIn = s => [...s.matchAll(/(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{4})/g)].map(m => isoDMY(m[1], m[2], m[3])).filter(Boolean);
+function dateNear(L, re, skip){ for (let i = 0; i < L.length; i++){ const m = re.exec(L[i]); if (m && !(skip && skip.test(L[i]))){ const a = datesIn(L[i].slice(m.index)); if (a.length) return a[0]; if (L[i+1]){ const b = datesIn(L[i+1]); if (b.length) return b[0]; } } } return ''; }
+function valNear(L, re, bad){ for (let i = 0; i < L.length; i++){ const m = re.exec(L[i]); if (m){ const rest = L[i].slice(m.index + m[0].length).replace(/^[\s:;.\-–|=]+/, ''); if (rest.replace(/[^A-Za-z0-9]/g, '').length >= 3 && !(bad && bad.test(rest))) return rest; const nx = L[i+1]; if (nx && !(bad && bad.test(nx))) return nx; } } return ''; }
+const nameClean = s => (s || '').replace(/[^A-Za-z .']/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
+const nameLike = s => { const a = s.replace(/[^A-Za-z .]/g, '').trim(); return a.length >= 4 && a.length >= s.replace(/\s/g, '').length * .85 && /^[A-Za-z][A-Za-z.]*( [A-Za-z.]+){0,4}$/.test(a); };
+const luhn = s => { let sum = 0, alt = false; for (let i = s.length - 1; i >= 0; i--){ let n = +s[i]; if (alt){ n *= 2; if (n > 9) n -= 9; } sum += n; alt = !alt; } return sum % 10 === 0; };
+const digitFix = s => s.replace(/[OoQD]/g, '0').replace(/[Il|!]/g, '1').replace(/S/g, '5').replace(/B/g, '8').replace(/Z/g, '2');
+const BANKS = [[/STATE BANK|\bSBI\b/,'SBI'],[/HDFC/,'HDFC Bank'],[/ICICI/,'ICICI Bank'],[/AXIS/,'Axis Bank'],[/KOTAK/,'Kotak Mahindra Bank'],[/CANARA/,'Canara Bank'],[/INDIAN OVERSEAS|\bIOB\b/,'Indian Overseas Bank'],[/INDIAN BANK/,'Indian Bank'],[/CITY UNION|\bCUB\b/,'City Union Bank'],[/KARUR VYSYA|\bKVB\b/,'Karur Vysya Bank'],[/TAMILNAD MERCANTILE|\bTMB\b/,'Tamilnad Mercantile Bank'],[/BARODA/,'Bank of Baroda'],[/PUNJAB NATIONAL|\bPNB\b/,'Punjab National Bank'],[/UNION BANK/,'Union Bank of India'],[/CENTRAL BANK/,'Central Bank of India'],[/BANK OF INDIA/,'Bank of India'],[/\bUCO\b/,'UCO Bank'],[/IDFC/,'IDFC First Bank'],[/YES BANK/,'Yes Bank'],[/FEDERAL/,'Federal Bank'],[/INDUSIND/,'IndusInd Bank'],[/AU SMALL|\bAU BANK/,'AU Small Finance Bank'],[/EQUITAS/,'Equitas Bank'],[/SOUTH INDIAN/,'South Indian Bank'],[/IDBI/,'IDBI Bank'],[/ONE ?CARD/,'OneCard'],[/\bRBL\b/,'RBL Bank'],[/AMERICAN EXPRESS/,'American Express'],[/STANDARD CHARTERED/,'Standard Chartered'],[/HSBC/,'HSBC'],[/PAYMENTS BANK|IPPB/,'Payments Bank']];
+function aadNum(L){ for (const l of L){ const ds = (l.match(/[0-9OoIlSB]/g) || []).length; if (ds < 12) continue; const d = digitFix(l).replace(/\D/g, ''); if (d.length === 12 && /\d{4}\s?\d{4}\s?\d{4}/.test(digitFix(l))) return d; } return ''; }
+function cardNum(L){
+  let best = '';
+  for (const l of L){ if ((l.match(/\d/g) || []).length < 10) continue; const d = digitFix(l).replace(/\D/g, ''); if (d.length < 13 || d.length > 19) continue;
+    if (luhn(d) && (d.length === 16 || d.length === 15)) return d; if (!best && d.length === 16) best = d; }
+  return best;
+}
+function classify(T, L){
+  if (/INCOME\s*TAX|PERMANENT\s*ACCOUNT/.test(T)) return 'pan';
+  if (/DRIV|LICEN[CS]E|\bD\.?L\.?\s*NO|TRANSPORT DEP/.test(T)) return 'dl';
+  if (/REGISTRATION|CHASSIS|\bREGN|ENGINE\s*NO|MAKER|FUEL/.test(T)) return 'rc';
+  if (/AADHAA?R|UIDAI|UNIQUE IDENTIFICATION|ENROL|\bVID\b/.test(T)) return 'aadhaar';
+  if (/VALID\s*(THRU|FROM|UPTO)|\bVISA\b|RUPAY|MASTER\s*CARD|DEBIT|CREDIT|\bATM\b/.test(T) || cardNum(L)) return 'card';
+  if (/\b[A-Z]{5}[0-9]{4}[A-Z]\b/.test(T)) return 'pan';
+  if (aadNum(L)) return 'aadhaar';
+  return null;
+}
+function addrFrom(L){ const i = L.findIndex(l => /ADDRESS|முகவரி/i.test(l)); if (i < 0) return ''; const out = []; const first = L[i].replace(/.*?(ADDRESS|முகவரி)\s*[:\-]?\s*/i, ''); if (first) out.push(first); for (let j = i + 1; j < L.length && out.length < 6; j++){ out.push(L[j]); if (/\b\d{6}\b/.test(L[j])) break; } return out.map(x => x.replace(/[,\s]+$/, '')).filter(Boolean).join(', ').slice(0, 200); }
+const PARSE = {
+  card(L, T){
+    const f = {}, n = cardNum(L); if (n) f.number = n;
+    const ex = [...T.matchAll(/\b(0[1-9]|1[0-2])\s*\/\s*(\d{2})\b/g)]; if (ex.length){ const m = ex[ex.length - 1]; f.expiry = m[1] + '/' + m[2]; }
+    const nw = /RUPAY/.test(T) ? 'RuPay' : /\bVISA\b/.test(T) ? 'Visa' : /MASTER\s*CARD|MASTERCARD/.test(T) ? 'Mastercard' : /AMERICAN EXPRESS|\bAMEX\b/.test(T) ? 'Amex' : /DINERS/.test(T) ? 'Diners' : ''; if (nw) f.network = nw;
+    const b = BANKS.find(x => x[0].test(T)); if (b) f.bank = b[1];
+    const EX = /BANK|CARD|DEBIT|CREDIT|VALID|THRU|FROM|VISA|RUPAY|MASTER|PLATINUM|GOLD|CLASSIC|SIGNATURE|TITANIUM|WORLD|INTERNATIONAL|ELECTRON|MEMBER|SINCE|CUSTOMER|SERVICE|AUTHORI|NOT |TRANSFER|PROPERTY|REWARD|BUSINESS|SELECT|PRIVILEGE|INFINITE|PLUS|CONTACT|INDIA|MONTH|YEAR|GOOD|USE/;
+    const nm = L.filter(l => nameLike(l) && l.split(' ').length >= 2 && l.split(' ').length <= 4 && !EX.test(l.toUpperCase())); if (nm.length) f.holder = nameClean(nm[nm.length - 1]).toUpperCase();
+    return {f, kind: /CREDIT/.test(T) ? 'credit' : /DEBIT|\bATM\b/.test(T) ? 'debit' : null};
+  },
+  aadhaar(L, T){
+    const f = {}, n = aadNum(L); if (n) f.number = n;
+    const dob = dateNear(L, /D\.?O\.?B|BIRTH|பிறந்த/i) || datesIn(T)[0]; if (dob) f.dob = dob;
+    if (!dob){ const y = /YEAR OF BIRTH\D{0,5}(\d{4})/.exec(T); if (y) f.notes = 'பிறந்த ஆண்டு ' + y[1]; }
+    f.gender = /\bFEMALE\b/.test(T) ? 'Female' : /\bMALE\b/.test(T) ? 'Male' : /TRANSGENDER/.test(T) ? 'Other' : '';
+    const BAD = /GOVERNMENT|INDIA|AADHAAR|AADHAR|UNIQUE|AUTHORITY|DOB|BIRTH|MALE|ADDRESS|ENROL|HELP|VID|DOWNLOAD|ISSUE/i;
+    const di = L.findIndex(l => /D\.?O\.?B|BIRTH|பிறந்த/i.test(l));
+    for (let j = di - 1; di > 0 && j >= Math.max(0, di - 3); j--) if (nameLike(L[j]) && !BAD.test(L[j])){ f.name = nameClean(L[j]); break; }
+    if (!f.name){ const x = L.find(l => nameLike(l) && !BAD.test(l) && l.split(' ').length >= 2); if (x) f.name = nameClean(x); }
+    const a = addrFrom(L); if (a) f.address = a;
+    return {f};
+  },
+  pan(L, T){
+    const f = {}, m = /\b([A-Z]{5}[0-9]{4}[A-Z])\b/.exec(T.replace(/\s+/g, ' ')); if (m) f.number = m[1];
+    const BAD = /INCOME|TAX|DEPARTMENT|GOVT|INDIA|PERMANENT|ACCOUNT|NUMBER|SIGNATURE|FATHER|BIRTH|CARD/i;
+    let nm = ''; for (let i = 0; i < L.length; i++){ if (/(^|\/\s*)NAME\b/i.test(L[i]) && !/FATHER/i.test(L[i])){ const r = L[i].replace(/.*NAME\s*[:\-]?/i, '').trim(); nm = nameLike(r) ? r : (L[i+1] || ''); break; } }
+    if (!nm || BAD.test(nm)){ const s = L.findIndex(l => /INCOME|GOVT/i.test(l)); nm = L.slice(s + 1).find(l => nameLike(l) && !BAD.test(l)) || ''; }
+    if (nm) f.name = nameClean(nm).toUpperCase();
+    const fa = valNear(L, /FATHER'?S?\s*NAME|FATHER/i, /BIRTH|DATE/i); if (fa && nameLike(fa)) f.father = nameClean(fa).toUpperCase();
+    else { const i = L.findIndex(l => nameClean(l).toUpperCase() === f.name); const nx = L.slice(i + 1).find(l => nameLike(l) && !BAD.test(l)); if (i >= 0 && nx) f.father = nameClean(nx).toUpperCase(); }
+    const dob = dateNear(L, /BIRTH|D\.?O\.?B/i) || datesIn(T)[0]; if (dob) f.dob = dob;
+    return {f};
+  },
+  dl(L, T){
+    const f = {}, U = T.replace(/[ \t]+/g, ' ');
+    const m = /\b([A-Z]{2})[\s-]?(\d{2})[\s-]?((?:19|20)\d{2})[\s-]?(\d{7})\b/.exec(U) || /\b([A-Z]{2})[\s-]?(\d{2})[\s-]?(\d{11})\b/.exec(U);
+    if (m) f.number = m.slice(1).join(''); else { const v = valNear(L, /D\.?L\.?\s*NO|LICEN[CS]E\s*NO/i); const t = /[A-Z]{2}[0-9A-Z\- ]{10,18}/.exec(v.toUpperCase()); if (t) f.number = t[0].replace(/[\s-]/g, ''); }
+    const nm = valNear(L, /\bNAME\b/i, /S\/O|D\/O|W\/O|FATHER|SON|WIFE/i); if (nm) f.name = nameClean(nm).toUpperCase();
+    f.dob = dateNear(L, /D\.?O\.?B|BIRTH/i); f.issue = dateNear(L, /ISSUE|D\.?O\.?I\b/i);
+    f.expiry = dateNear(L, /VALID|VALIDITY|NON[\s-]*TRANS|\(NT\)|NT\)/i, /\(TR\)|\bTR\)/i);
+    f.transTill = dateNear(L, /TRANSPORT|\(TR\)|\bTR\)/i, /NON/i);
+    const ds = datesIn(T).sort(); if (!f.dob && ds.length) f.dob = ds[0]; if (!f.expiry && ds.length > 1 && ds[ds.length - 1] > isoL(new Date())) f.expiry = ds[ds.length - 1];
+    if (f.transTill === f.expiry) delete f.transTill;
+    const cov = [...new Set([...T.matchAll(/\b(MCWG|MCWOG|LMV[- ]?NT|LMV[- ]?TR|LMV|HMV|HGMV|HPMV|MGV|TRANS|INVCRG|3W[- ]?NT|MCEX50CC|E[- ]?RICKSHAW)\b/g)].map(x => x[1]))];
+    if (cov.length) f.cov = cov.join(', ');
+    const bg = /BLOOD\s*GROUP\s*[:\-]?\s*(AB|A|B|O)\s*([+-]|\s*POS|\s*NEG|\s*VE)?/i.exec(T); if (bg) f.blood = bg[1].toUpperCase() + (/\+|POS/i.test(bg[2] || '') ? '+' : /-|NEG/i.test(bg[2] || '') ? '-' : '');
+    const a = addrFrom(L); if (a) f.address = a;
+    for (const k in f) if (!f[k]) delete f[k];
+    return {f};
+  },
+  rc(L, T){
+    const f = {}, U = T.replace(/[ \t]+/g, ' ');
+    const vre = /\b([A-Z]{2})[\s-]?(\d{1,2})[\s-]?([A-Z]{1,3})?[\s-]?(\d{4})\b/;
+    const vm = vre.exec(valNear(L, /REG(N|ISTRATION)?\.?\s*(NO|NUMBER|MARK)/i).toUpperCase()) || vre.exec(U);
+    if (vm) f.vehicle = vm[1] + vm[2].padStart(2, '0') + (vm[3] || '') + vm[4];
+    const ow = valNear(L, /OWNER'?S?\s*NAME|\bOWNER\b/i, /SERIAL|S\/O|SON|ADDRESS/i); if (ow) f.owner = nameClean(ow).toUpperCase();
+    const tok = s => (/[A-Z0-9]{6,20}/.exec((s || '').toUpperCase().replace(/[\s-]/g, '')) || [''])[0];
+    const ch = tok(valNear(L, /CHASSIS|CH\.?\s*NO/i)); if (ch) f.chassis = ch;
+    const en = tok(valNear(L, /ENGINE|ENG\.?\s*NO|MOTOR\s*NO/i)); if (en) f.engine = en;
+    const mk = [valNear(L, /MAKER|MFR|MANUFACTURER/i), valNear(L, /MODEL/i)].map(s => s.replace(/[^A-Za-z0-9 .\-\/]/g, '').trim()).filter(Boolean); if (mk.length) f.model = [...new Set(mk)].join(' ').slice(0, 60);
+    const fu = /PETROL|DIESEL|CNG|ELECTRIC|HYBRID/.exec(T); if (fu) f.fuel = fu[0][0] + fu[0].slice(1).toLowerCase();
+    f.regDate = dateNear(L, /REG(N|ISTRATION)?\.?\s*DATE|DATE OF REG/i); f.validTill = dateNear(L, /VALID|UPTO|FITNESS/i);
+    const ds = datesIn(T).sort(); if (!f.regDate && ds.length) f.regDate = ds[0]; if (!f.validTill && ds.length > 1) f.validTill = ds[ds.length - 1];
+    for (const k in f) if (!f[k]) delete f[k];
+    return {f};
+  }
+};
+function parseDoc(text, force){
+  const L = lines(text), T = L.join('\n').toUpperCase();
+  let c = force === 'debit' || force === 'credit' ? 'card' : force || classify(T, L);
+  if (!c || !PARSE[c]) return {c: force || c || null, f: {}};
+  const r = PARSE[c](L, T);
+  if (c === 'card') c = force || r.kind || 'card';
+  for (const k in r.f) if (!r.f[k]) delete r.f[k];
+  return {c, f: r.f};
+}
+
+/* ---------- form attachments ---------- */
+const SIDES = [['front','முன்பக்கம் · Front'],['back','பின்பக்கம் · Back'],['pdf','PDF']];
+function slotsHtml(){
+  return SIDES.map(([s, lab]) => { const a = formAtt[s];
+    const th = a ? (a.type === 'application/pdf' ? '<span class="pdfi">PDF</span>' : a.url ? `<img src="${a.url}" alt="">` : '<span class="pdfi">…</span>') : `<span class="pdfi plus">+</span>`;
+    const btn = s === 'pdf' ? `<button type="button" class="sm" data-act="att" data-side="pdf" data-src="pdf">${a ? 'மாற்று' : 'PDF சேர்'}</button>`
+      : `<button type="button" class="sm" data-act="att" data-side="${s}" data-src="cam" aria-label="கேமரா">📷</button><button type="button" class="sm" data-act="att" data-side="${s}" data-src="gal" aria-label="கேலரி">🖼</button>`;
+    return `<div class="slot"><div class="th">${th}</div><b>${lab}</b><div class="sb">${btn}${a ? `<button type="button" class="sm" data-act="attdel" data-side="${s}" aria-label="நீக்கு">✕</button>` : ''}</div></div>`; }).join('');
+}
+async function drawSlots(){
+  const box = $('#slots'); if (!box) return;
+  box.innerHTML = slotsHtml();
+  for (const [s] of SIDES){ const a = formAtt[s]; if (a && a.id && !a.url && a.type !== 'application/pdf'){ try { const b = await decFile(a.id); if (b){ a.url = mkUrl(b, a.type); } } catch(_){} } }
+  if (SIDES.some(([s]) => formAtt[s]?.url)) box.innerHTML = slotsHtml();
+}
+function fillForm(f){
+  let n = 0;
+  for (const [k, v] of Object.entries(f)){ const el = $('#fx_' + k); if (!el || el.value) continue;
+    if (el.tagName === 'SELECT'){ if (![...el.options].some(o => o.value === v)) continue; }
+    el.value = v; if (el.value !== v && el.tagName !== 'SELECT') continue; el.classList.add('auto'); n++; }
+  return n;
+}
+async function saveAtts(it){
+  let metas = (it.att || []).filter(m => !formDel.includes(m.id));
+  for (const id of formDel) await fdel(id);
+  for (const [s] of SIDES){ const a = formAtt[s]; if (!a || !a.file) continue;
+    let buf, type;
+    if (s === 'pdf'){ buf = await a.file.arrayBuffer(); type = 'application/pdf'; }
+    else { buf = await (await canvasBlob(await toCanvas(a.file, 1600))).arrayBuffer(); type = 'image/jpeg'; }
+    const id = uid(); await fput(id, await encBuf(buf));
+    metas = metas.filter(m => m.side !== s); metas.push({id, side: s, type, size: buf.byteLength});
+    if (s === 'pdf') it.pdfPass = a.pass || '';
+  }
+  if (!metas.some(m => m.side === 'pdf')) delete it.pdfPass;
+  it.att = metas;
+}
+async function onPicked(file){
+  const t = pickTarget; if (!t || !file) return;
+  const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  const side = isPdf ? 'pdf' : (t.side || 'front');
+  const entry = {file, type: isPdf ? 'application/pdf' : 'image/jpeg', url: isPdf ? null : mkUrl(file, file.type || 'image/jpeg')};
+  if (t.to === 'form'){
+    if (formAtt[side]?.id) formDel.push(formAtt[side].id);
+    formAtt[side] = entry; drawSlots();
+    const c = $('#ef')?.dataset.c; if (!c || !CATS[c].scan) return;
+    const st = $('#fst');
+    try { const r = await extract(file, isPdf, st, null); if (isPdf) entry.pass = r.pass; const p = parseDoc(r.text, c); const n = fillForm(p.f);
+      status(st, n ? `✓ ${n} விவரங்கள் தானாக நிரப்பப்பட்டன (நீல கோடு). சரிபார்த்து சேமிக்கவும்.` : 'புதிய விவரம் எதுவும் கிடைக்கவில்லை — கையால் நிரப்பவும்.'); }
+    catch(e){ status(st, 'படிக்க முடியவில்லை — கையால் நிரப்பவும். (படம் சேமிக்கப்படும்)'); }
+    return;
+  }
+  const st = $('#scanst');
+  let r = {text: ''};
+  try { r = await extract(file, isPdf, st, null); entry.pass = r.pass; } catch(e){ status(st, 'படிக்க முடியவில்லை — கீழே வகையை தேர்ந்தெடுத்து கையால் நிரப்பவும்.'); pendingAtt = {[side]: entry}; return; }
+  const p = parseDoc(r.text);
+  const att = {[side]: entry};
+  if (!p.c){ pickCat('எந்த வகை என்று கண்டுபிடிக்க முடியவில்லை — தேர்ந்தெடுங்கள்', ORDER, {}); pendingAtt = att; return; }
+  if (p.c === 'card'){ pickCat('டெபிட் கார்டா? கிரெடிட் கார்டா?', ['debit','credit'], p.f); pendingAtt = att; return; }
+  form(p.c, null, p.f, att);
+}
+async function viewAtts(it){
+  const box = $('#atts'); if (!box || !it.att?.length) return;
+  const order = SIDES.map(([s]) => it.att.find(m => m.side === s)).filter(Boolean);
+  box.innerHTML = '';
+  for (const m of order){
+    const wrap = document.createElement('figure'); wrap.className = 'doc';
+    const cap = document.createElement('figcaption'); cap.textContent = SIDES.find(x => x[0] === m.side)[1]; wrap.append(cap); box.append(wrap);
+    try {
+      const buf = await decFile(m.id); if (!buf){ cap.textContent += ' — கிடைக்கவில்லை'; continue; }
+      if (m.type === 'application/pdf'){
+        const doc = await openPdf(buf, it.pdfPass).catch(e => { throw e?.name === 'PasswordException' ? new Error('pass') : e; });
+        for (const c of await pdfCanvases(doc, 4, 1.6)) wrap.append(c);
+        if (doc.numPages > 4){ const s = document.createElement('small'); s.textContent = `+ ${doc.numPages - 4} பக்கங்கள் (PDF சேமித்து பார்க்கவும்)`; wrap.append(s); }
+      } else { const img = new Image(); img.alt = cap.textContent; img.src = mkUrl(buf, m.type); wrap.append(img); }
+    } catch(e){ cap.textContent += e.message === 'pass' ? ' — PDF கடவுச்சொல் தவறு (மாற்று அழுத்தி மீண்டும் சேர்க்கவும்)' : ' — காட்ட முடியவில்லை'; }
+  }
+}
+const fileBase = it => (({debit:'Debit Card', credit:'Credit Card', aadhaar:'Aadhaar', pan:'PAN', dl:'Driving Licence', rc:'RC', id: it.f.kind || 'ID', bank:'Bank', lic:'LIC', ins:'Insurance', rem:'Reminder', other:'Document'})[it.c] + ' ' + (it.f.name || it.f.vehicle || it.f.bank || it.f.title || it.f.policyNo || it.who || '')).replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim();
+async function saveFile(name, data){
+  if (!DL){
+    const blob = data instanceof Blob ? data : new Blob([data]);
+    try {
+      const f = new File([blob], name, {type: blob.type || 'application/octet-stream'});
+      if (navigator.canShare && navigator.canShare({files:[f]})){ await navigator.share({files:[f], title:name}); toast('சேமிக்கப்பட்டது ✓'); return; }
+    } catch(e){ if (e?.name === 'AbortError'){ toast('ரத்து செய்யப்பட்டது'); return; } }
+    try { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast('Downloads-ல் சேமிக்கப்பட்டது ✓'); }
+    catch(_){ toast('சேமிக்க முடியவில்லை'); }
+    return;
+  }
+  try { await DL.save({filename: name, data}); toast('சேமிக்கப்பட்டது ✓'); }
+  catch(e){ toast(e?.code === 'declined' ? 'ரத்து செய்யப்பட்டது' : e?.code === 'host_unavailable' ? 'இந்த ஆப்பில் சேமிக்க முடியாது — பிரவுசரில் திறக்கவும்' : 'சேமிக்க முடியவில்லை'); }
+}
+async function exportPdf(id, which){
+  const it = data.items.find(i => i.id === id); if (!it) return;
+  if (which === 'orig'){ const m = it.att.find(x => x.side === 'pdf'); const b = await decFile(m.id); return saveFile(fileBase(it) + '.pdf', new Blob([b])); }
+  toast('PDF தயார் செய்கிறது…');
+  if (!window.jspdf) await loadScript(LIB('lib/jspdf.umd.min.js'));
+  const doc = new window.jspdf.jsPDF({unit:'mm', format:'a4'}), W = 210, H = 297, M = 14;
+  const imgs = [];
+  for (const s of ['front','back']){ const m = it.att.find(x => x.side === s); if (!m) continue; const b = await decFile(m.id); const bmp = await createImageBitmap(new Blob([b], {type: m.type})); imgs.push({u8: new Uint8Array(b), w: bmp.width, h: bmp.height}); }
+  const slotH = (H - 3 * M) / 2; let y = M;
+  for (const im of imgs){ const card = im.w / im.h > 1.35 && im.w / im.h < 1.9; let dw = card ? 100 : W - 2 * M, dh = dw * im.h / im.w; if (dh > slotH){ dh = slotH; dw = dh * im.w / im.h; } doc.addImage(im.u8, 'JPEG', (W - dw) / 2, y, dw, dh); y += slotH + M; }
+  await saveFile(fileBase(it) + '.pdf', doc.output('blob'));
+}
+
+function migrate(d){
+  let ch = false;
+  for (const it of d.items || []){
+    if (it.c === 'card'){ it.c = it.f.kind === 'Credit' ? 'credit' : 'debit'; if (it.f.kind === 'Credit' || it.f.kind === 'Debit') delete it.f.kind; ch = true; }
+    else if (it.c === 'id'){ const m = {Aadhaar:'aadhaar', PAN:'pan', 'Driving Licence':'dl'}[it.f.kind]; if (m){ it.c = m; delete it.f.kind; if (m !== 'dl') delete it.f.expiry; ch = true; } }
+  }
+  return ch;
+}
+async function fullBackup(){
+  const files = [];
+  try { for (const id of await fkeys()){ const v = await fget(id); files.push({id, iv: b64(v.iv), ct: b64(v.ct)}); } } catch(_){}
+  const d = new Date(), name = `En Wallet backup ${isoL(d)}.txt`;
+  await saveFile(name, new Blob(['MYWALLET2\n' + JSON.stringify({v:2, vault: stored(), files})], {type:'text/plain'}));
+}
+
+/* ---------- lock ---------- */
+function showLock(){
+  key = null; data = null; closeSheet();
+  $('#app').classList.add('hide'); $('#lock').classList.remove('hide');
+  const has = !!stored();
+  $('#lsub').textContent = has ? 'PIN போட்டு திறக்கவும் · Enter your PIN' : 'புதிய PIN அமைக்கவும் (குறைந்தது 6 எழுத்து) · Set a new PIN';
+  $('#pin2').classList.toggle('hide', has);
+  $('#lbtn').textContent = has ? 'திற · Unlock' : 'PIN அமை · Set PIN';
+  $('#lrestore').classList.toggle('hide', has);
+  $('#pin1').value = ''; $('#pin2').value = ''; $('#lerr').textContent = '';
+  $('#list').innerHTML = ''; $('#dues').innerHTML = '';
+}
+function enter(){ $('#lock').classList.add('hide'); $('#app').classList.remove('hide'); last = Date.now(); filter = 'all'; q = ''; $('#q').value = ''; render(); todaySheet(); }
+
+async function doUnlock(e){
+  e.preventDefault();
+  const p1 = $('#pin1').value, has = stored(), err = $('#lerr'), btn = $('#lbtn');
+  err.textContent = '';
+  if (!has){
+    if (p1.length < 6){ err.textContent = 'PIN குறைந்தது 6 எழுத்து இருக்க வேண்டும்'; return; }
+    if (p1 !== $('#pin2').value){ err.textContent = 'இரண்டு PIN-ம் ஒன்றாக இல்லை'; return; }
+    btn.disabled = true;
+    salt = crypto.getRandomValues(new Uint8Array(16)); key = await derive(p1, salt);
+    data = {items:[], settings:{lockMin:3}};
+    await persist(); btn.disabled = false;
+    if (!stored()){ err.textContent = 'இந்த பிரவுசரில் சேமிக்க முடியவில்லை'; return; }
+    enter(); toast('வாலெட் தயார் ✓'); return;
+  }
+  let f; try { f = JSON.parse(ls.get(FAIL)) || {n:0, t:0}; } catch(_){ f = {n:0, t:0}; }
+  if (Date.now() < f.t){ err.textContent = `பல முறை தவறு. ${Math.ceil((f.t - Date.now())/1000)} விநாடி காத்திருக்கவும்`; return; }
+  btn.disabled = true; btn.textContent = 'திறக்கிறது…';
+  try {
+    const r = await unseal(has, p1);
+    key = r.k; salt = r.s; data = r.obj; data.settings ||= {lockMin:3}; data.items ||= [];
+    if (migrate(data)) await persist();
+    ls.del(FAIL); btn.disabled = false; enter();
+  } catch(_){
+    f.n++; if (f.n >= 5) f.t = Date.now() + 30000 * 2 ** (f.n - 5);
+    ls.set(FAIL, JSON.stringify(f));
+    btn.disabled = false; btn.textContent = 'திற · Unlock';
+    err.textContent = 'தவறான PIN' + (f.n >= 3 ? ` (${f.n} முறை)` : '');
+    $('#pin1').value = '';
+  }
+}
+
+/* ---------- events ---------- */
+let wipeArm = 0, delArm = 0;
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) { if (e.target.id === 'sheet') closeSheet(); return; }
+  const a = b.dataset.act;
+  if (a === 'close') closeSheet();
+  else if (a === 'lock') showLock();
+  else if (a === 'filter'){ filter = b.dataset.c; render(); }
+  else if (a === 'add') (filter !== 'all') ? form(filter) : pickCat();
+  else if (a === 'new') form(b.dataset.c, null, pending, pendingAtt);
+  else if (a === 'scan' || a === 'att'){
+    pickTarget = {to: a === 'scan' ? 'new' : 'form', side: b.dataset.side};
+    const inp = $(b.dataset.src === 'cam' ? '#fcam' : b.dataset.src === 'pdf' ? '#fpdf' : '#fgal'); inp.value = ''; inp.click();
+  }
+  else if (a === 'attdel'){ const s = b.dataset.side; if (formAtt[s]?.id) formDel.push(formAtt[s].id); formAtt[s] = null; drawSlots(); }
+  else if (a === 'exp') exportPdf(b.dataset.id, b.dataset.w);
+  else if (a === 'fullbk') fullBackup();
+  else if (a === 'open') detail(b.dataset.id);
+  else if (a === 'edit'){ const it = data.items.find(i => i.id === b.dataset.id); form(it.c, it); }
+  else if (a === 'del'){
+    if (Date.now() - delArm > 4000){ delArm = Date.now(); b.textContent = 'உறுதியா? மீண்டும் அழுத்து'; return; }
+    for (const m of data.items.find(i => i.id === b.dataset.id)?.att || []) await fdel(m.id);
+    data.items = data.items.filter(i => i.id !== b.dataset.id); await persist(); closeSheet(); render(); toast('நீக்கப்பட்டது');
+  }
+  else if (a === 'reveal' || a === 'copy'){
+    const it = data.items.find(i => i.id === $('#dv').dataset.id), x = CATS[it.c].f.find(y => y.k === b.dataset.k), v = it.f[x.k];
+    if (a === 'reveal'){ const el = $(`#dv [data-v="${x.k}"]`), on = b.textContent === 'காட்டு'; el.textContent = on ? grp(v, x.g) : mask(v); b.textContent = on ? 'மறை' : 'காட்டு'; }
+    else { try { await navigator.clipboard.writeText(x.s || x.n || x.g ? raw(v) : v); toast('காப்பி ஆனது ✓'); } catch(_){ toast('காப்பி முடியவில்லை — “காட்டு” அழுத்தி நீண்ட நேரம் அழுத்தி காப்பி செய்யவும்'); } }
+  }
+  else if (a === 'paid' || a === 'unpaid'){
+    const id = b.dataset.id, inDetail = $('#dv')?.dataset.id === id, open = !$('#sheet').classList.contains('hide');
+    await (a === 'paid' ? markPaid(id) : unPaid(id)); render();
+    if (inDetail) detail(id); else if (open){ closeSheet(); todaySheet(); }
+  }
+  else if (a === 'settings') settings();
+  else if (a === 'restore') restoreSheet();
+  else if (a === 'mkbackup'){
+    const s = 'MYWALLET1:' + btoa(ls.get(KEY) || ''); const t = $('#bk'); t.value = s; t.classList.remove('hide'); $('#bkc').classList.remove('hide');
+    toast('பேக்அப் தயார் — காப்பி அழுத்தவும்');
+  }
+  else if (a === 'copybk'){ const t = $('#bk'); try { await navigator.clipboard.writeText(t.value); toast('பேக்அப் காப்பி ஆனது ✓'); } catch(_){ t.focus(); t.select(); toast('தேர்ந்தெடுத்துள்ளது — நீண்ட நேரம் அழுத்தி காப்பி செய்யவும்'); } }
+  else if (a === 'wipe'){
+    if (Date.now() - wipeArm > 5000){ wipeArm = Date.now(); b.textContent = 'உறுதியா? 5 விநாடிக்குள் மீண்டும் அழுத்து'; return; }
+    ls.del(KEY); ls.del(FAIL); await fclear(); showLock(); toast('எல்லாம் அழிக்கப்பட்டது');
+  }
+});
+document.addEventListener('change', async e => {
+  if (e.target.id === 'lockmin'){ data.settings.lockMin = +e.target.value; await persist(); toast('சேமிக்கப்பட்டது ✓'); }
+});
+document.addEventListener('submit', e => {
+  if (e.target.id === 'lform') doUnlock(e);
+  else if (e.target.id === 'ef') saveForm(e);
+  else if (e.target.id === 'rf') doRestore(e);
+  else if (e.target.id === 'cp') changePin(e);
+});
+$('#q').addEventListener('input', e => { q = e.target.value; render(); });
+for (const i of ['#fcam','#fgal','#fpdf']) $(i).addEventListener('change', e => { const f = e.target.files[0]; if (f) onPicked(f); });
+for (const ev of ['pointerdown','keydown','scroll']) addEventListener(ev, () => { last = Date.now(); }, {passive:true, capture:true});
+setInterval(() => { if (key && Date.now() - last > (data?.settings?.lockMin || 3) * 60000) showLock(); }, 10000);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) hiddenAt = Date.now();
+  else if (key && hiddenAt && Date.now() - hiddenAt > 60000) showLock();
+});
+
+/* ---------- start ---------- */
+const okStore = ls.set('mywallet.t', '1'); ls.del('mywallet.t');
+if (!okStore || !window.crypto?.subtle){ $('#nostore').hidden = false; $('#lbtn').disabled = true; }
+try { navigator.storage?.persist?.().catch(() => {}); } catch(_){}
+showLock();
+}
+</script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
+</body>
+</html>
