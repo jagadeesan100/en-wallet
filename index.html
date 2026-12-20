@@ -408,7 +408,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,8
 function titleOf(it){ const f = it.f;
   return ({debit:[f.bank, f.kind && f.kind !== 'Debit' ? f.kind : 'டெபிட்'].filter(Boolean).join(' · '), credit:[f.bank, f.cardName || 'கிரெடிட்'].filter(Boolean).join(' · '),
     aadhaar:'ஆதார் · ' + (f.name || ''), pan:'PAN · ' + (f.name || ''), dl:'லைசன்ஸ் · ' + (f.name || ''), rc:[f.vehicle, f.model].filter(Boolean).join(' · '),
-    id:[f.kind || 'ID', f.name].filter(Boolean).join(' · '), bank:[f.bank, f.acType].filter(Boolean).join(' · '),
+    id:[f.kind || 'ID', f.name].filter(Boolean).join(' · '), bank:[f.bank, (!f.acType || f.acType === 'Other') && f.notes ? f.notes.split(/ \(| —|\. /)[0].slice(0, 24) : f.acType].filter(Boolean).join(' · '),
     lic:f.plan ? 'LIC · ' + f.plan : 'LIC ' + (f.policyNo || ''), ins:[f.company, f.kind].filter(Boolean).join(' · '), rem:f.title, other:f.title})[it.c] || '—'; }
 
 /* ---------- payment reminders ---------- */
