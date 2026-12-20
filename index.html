@@ -80,6 +80,17 @@ header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 16p
 .wrap{max-width:720px;margin:0 auto;padding:0 16px 120px}
 .search{width:100%;padding:13px 14px;border-radius:14px;border:1px solid var(--ln);background:var(--s1);font-size:16px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 14px;scrollbar-width:none}
+.chips.pch{padding-top:0}
+.chips.pch:empty{display:none}
+.chip.pp{border-style:dashed}
+.chip.pp.on{border-style:solid;background:#f4c542;border-color:#f4c542;color:var(--dk)}
+.chip.ov{background:var(--s2);font-weight:700}
+.ovp{border-radius:16px;background:var(--s1);border:1px solid var(--ln);padding:12px 14px;margin:0 0 10px;width:100%;text-align:left;color:inherit;display:block}
+.ovp h4{margin:0 0 6px;font-size:17px;display:flex;justify-content:space-between;gap:8px}
+.ovp h4 small{color:var(--sky);font-weight:600;font-size:13px}
+.ovt{display:flex;flex-wrap:wrap;gap:6px}
+.ovt span{background:var(--s2);border-radius:8px;padding:3px 8px;font-size:13px}
+.ovt span.w{background:#5a4a12}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;min-height:42px;padding:6px 15px;border-radius:999px;border:1px solid var(--ln);background:transparent;font-size:15px}
 .chip b{font-weight:400;color:var(--mu);margin-left:4px}
@@ -140,6 +151,7 @@ header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 16p
   <div class="wrap">
     <input class="search" id="q" type="search" placeholder="தேடு · Search (பெயர், வங்கி, எண்…)" aria-label="Search">
     <div class="chips" id="chips"></div>
+    <div class="chips pch" id="pchips"></div>
     <div id="dues"></div>
     <div class="list" id="list"></div>
   </div>
@@ -220,7 +232,7 @@ const b64 = u => { u = new Uint8Array(u); let s = ''; for (let i = 0; i < u.leng
 const ub = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-let key = null, salt = null, data = null, filter = 'all', q = '', last = Date.now(), hiddenAt = 0;
+let key = null, salt = null, data = null, filter = 'all', person = 'all', q = '', last = Date.now(), hiddenAt = 0;
 
 /* ---------- crypto ---------- */
 async function derive(pin, s){
@@ -530,25 +542,32 @@ function duesList(){
 /* ---------- render ---------- */
 function render(){
   if (!data) return;
-  const cnt = c => data.items.filter(i => c === 'all' || i.c === c).length;
+  const P = personItems(), cnt = c => P.filter(i => c === 'all' || i.c === c).length;
+  const ppl = peopleOf();
+  $('#pchips').innerHTML = ppl.length > 1 ? `<button class="chip ov" data-act="overview">📋 மொத்த பார்வை</button>` + ['all', ...ppl].map(w =>
+    `<button class="chip pp${person === w ? ' on' : ''}" data-act="person" data-w="${esc(w)}">${w === 'all' ? 'எல்லோரும்' : esc(w)}<b>${w === 'all' ? data.items.length : personItems(w).length}</b></button>`).join('') : '';
   $('#chips').innerHTML = ['all', ...ORDER].map(c =>
     `<button class="chip${filter === c ? ' on' : ''}" data-act="filter" data-c="${c}">${c === 'all' ? 'எல்லாம்' : CATS[c].t}<b>${cnt(c)}</b></button>`).join('');
   const dl = duesList();
   $('#dues').innerHTML = dueBlocks(dl);
   const ql = q.trim().toLowerCase();
-  const items = data.items.filter(i => (filter === 'all' || i.c === filter) &&
+  const items = P.filter(i => (filter === 'all' || i.c === filter) &&
       (!ql || [titleOf(i), i.who, CATS[i.c].t, ...Object.values(i.f)].join(' ').toLowerCase().includes(ql) || raw(Object.values(i.f).join('')).toLowerCase().includes(raw(ql))))
     .sort((a,b) => ORDER.indexOf(a.c) - ORDER.indexOf(b.c) || titleOf(a).localeCompare(titleOf(b)));
-  $('#list').innerHTML = (filter === 'bank' || (filter === 'all' && !ql) ? bankSum() : '') + (items.length ? items.map(i =>
+  $('#list').innerHTML = (filter === 'bank' || (filter === 'all' && !ql) ? bankSum(P) : '') + (items.length ? items.map(i =>
     `<button class="tile ${i.c}" data-act="open" data-id="${esc(i.id)}"><span class="ic">${svg(i.c)}</span><span class="tx"><div class="t1">${esc(titleOf(i))}${i.who ? `<span class="who">${esc(i.who)}</span>` : ''}</div><div class="t2">${esc(lineOf(i)) || '&nbsp;'}</div></span></button>`).join('')
     : data.items.length ? `<div class="empty"><strong>எதுவும் கிடைக்கவில்லை</strong>வேறு வார்த்தையில் தேடவும்.</div>`
     : `<div class="empty"><strong>வாலெட் காலியாக உள்ளது</strong>கீழே உள்ள “+ சேர்” அழுத்தி முதல் கார்டு / பாலிசியை சேர்க்கவும்.</div>`);
 }
 const num = v => { const n = Number(String(v ?? '').replace(/[,\s₹]/g, '')); return isFinite(n) ? n : 0; };
-function bankSum(){
-  const B = data.items.filter(i => i.c === 'bank'), by = t => B.filter(i => i.f.acType === t);
-  const fd = by('FD'), rd = by('RD'), ln = by('Loan');
-  if (!fd.length && !rd.length && !ln.length) return '';
+const peopleOf = () => { const s = new Set(); for (const i of data.items) for (const w of (i.who || '').split(' & ')) if (w.trim()) s.add(w.trim()); return [...s].sort((a, b) => a.localeCompare(b)); };
+const ownedBy = (i, w) => i.who === w || (i.who || '').split(' & ').map(x => x.trim()).includes(w);
+const personItems = (w = person) => w === 'all' ? data.items : data.items.filter(i => ownedBy(i, w));
+const live = i => { const d = parseD(i.f.maturity); return !d || d >= today0(); };
+function bankSum(P = data.items){
+  const B = P.filter(i => i.c === 'bank'), by = t => B.filter(i => i.f.acType === t && live(i));
+  const fd = by('FD'), rd = by('RD'), ln = by('Loan'), old = B.filter(i => ['FD', 'RD'].includes(i.f.acType) && !live(i));
+  if (!fd.length && !rd.length && !ln.length && !old.length) return '';
   const pm = i => num(i.f.payAmt) / (FMAP[i.f.payFreq] || 1);
   const box = (lab, val, sub) => `<div class="bs"><small>${lab}</small><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
   const fdMat = fd.map(i => parseD(i.f.maturity)).filter(d => d && d >= today0()).sort((a, b) => a - b)[0];
@@ -557,7 +576,25 @@ function bankSum(){
     (rd.length ? box(`RD மாதம் (${rd.length})`, money(Math.round(rd.reduce((a, i) => a + pm(i), 0))), 'மாதம் போட வேண்டியது') : '') +
     (ln.length ? box(`கடன் மீதி (${ln.length})`, money(ln.reduce((a, i) => a + num(i.f.outstanding || i.f.amount), 0)), '') : '') +
     (ln.length ? box('மாத EMI', money(Math.round(ln.reduce((a, i) => a + pm(i), 0))), 'எல்லா கடனுக்கும் சேர்த்து') : '') +
+    (fd.length ? box('FD முதிர்வு தொகை', money(fd.reduce((a, i) => a + num(i.f.maturityAmt || i.f.amount), 0)), 'நடப்பு FD-கள்') : '') +
+    (old.length ? box(`முதிர்ந்தவை (${old.length})`, money(old.reduce((a, i) => a + num(i.f.maturityAmt || i.f.amount), 0)), 'தேதி கடந்த FD / RD — புதுப்பிக்கவும்') : '') +
     `</div></div>`;
+}
+function overview(){
+  const ppl = peopleOf(), yr = i => num(i.f.premium) * (12 / ({Yearly:12, 'Half-yearly':6, Quarterly:3, Monthly:1})[i.f.mode] || 1);
+  const stat = P => { const B = P.filter(i => i.c === 'bank'), fd = B.filter(i => i.f.acType === 'FD'), fdl = fd.filter(live), rd = B.filter(i => i.f.acType === 'RD'), lic = P.filter(i => i.c === 'lic');
+    return {aad: P.some(i => i.c === 'aadhaar'), pan: P.some(i => i.c === 'pan'), acc: B.filter(i => !['FD', 'RD', 'Loan'].includes(i.f.acType)).length,
+      fdl: fdl.length, fdAmt: fdl.reduce((a, i) => a + num(i.f.amount), 0), fdMat: fdl.reduce((a, i) => a + num(i.f.maturityAmt || i.f.amount), 0), fdOld: fd.length - fdl.length,
+      rdl: rd.filter(live).length, rdMat: rd.filter(live).reduce((a, i) => a + num(i.f.maturityAmt), 0), rdOld: rd.filter(i => !live(i)).length,
+      lic: lic.length, prem: lic.reduce((a, i) => a + yr(i), 0), cards: P.filter(i => i.c === 'debit' || i.c === 'credit').length, other: P.filter(i => !['bank', 'lic', 'aadhaar', 'pan', 'debit', 'credit'].includes(i.c)).length}; };
+  const tags = s => [s.aad ? 'ஆதார் ✓' : '', s.pan ? 'PAN ✓' : '', s.acc ? `கணக்கு ${s.acc}` : '', s.fdl ? `FD ${s.fdl} · ${money(s.fdAmt)} → ${money(s.fdMat)}` : '',
+      s.rdl ? `RD/NMD ${s.rdl} · முதிர்வு ${money(s.rdMat)}` : '', s.lic ? `LIC ${s.lic} · வருடம் ${money(Math.round(s.prem))}` : '', s.cards ? `கார்டு ${s.cards}` : '', s.other ? `மற்றவை ${s.other}` : '']
+    .filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('') + ((s.fdOld + s.rdOld) ? `<span class="w">முதிர்ந்தவை ${s.fdOld + s.rdOld} — புதுப்பிக்கவும்</span>` : '');
+  const all = stat(data.items);
+  sheet(head('📋 மொத்த பார்வை · Overview') +
+    `<div class="ovp"><h4>குடும்பம் முழுவதும் <small>${data.items.length} பதிவுகள்</small></h4><div class="ovt">${tags(all)}</div></div>` +
+    ppl.map(w => { const P = personItems(w); return `<button class="ovp" data-act="person" data-w="${esc(w)}" data-close="1"><h4>${esc(w)} <small>${P.length} பதிவுகள் ›</small></h4><div class="ovt">${tags(stat(P))}</div></button>`; }).join('') +
+    `<p class="note">ஒருவர் பெயரை அழுத்தினால் அவருடைய பதிவுகள் மட்டும் காட்டும். “Ganesan & Mahendran” போன்ற கூட்டு கணக்குகள் இருவர் பட்டியலிலும் வரும்.</p>`);
 }
 
 function dueRow(d){
@@ -1269,7 +1306,7 @@ function showLock(){
   $('#pin1').value = ''; $('#pin2').value = ''; $('#lerr').textContent = '';
   $('#list').innerHTML = ''; $('#dues').innerHTML = '';
 }
-function enter(){ $('#lock').classList.add('hide'); $('#app').classList.remove('hide'); last = Date.now(); filter = 'all'; q = ''; $('#q').value = ''; render(); todaySheet(); }
+function enter(){ $('#lock').classList.add('hide'); $('#app').classList.remove('hide'); last = Date.now(); filter = 'all'; person = 'all'; q = ''; $('#q').value = ''; render(); todaySheet(); }
 
 async function doUnlock(e){
   e.preventDefault();
@@ -1310,6 +1347,8 @@ document.addEventListener('click', async e => {
   if (a === 'close') closeSheet();
   else if (a === 'lock') showLock();
   else if (a === 'filter'){ filter = b.dataset.c; render(); }
+  else if (a === 'person'){ person = b.dataset.w; if (b.dataset.close) closeSheet(); render(); scrollTo(0, 0); }
+  else if (a === 'overview') overview();
   else if (a === 'seen'){ data.seen ||= {}; for (const d of duesList()) if (stageOf(d.n) !== null) data.seen[stageKey(d)] = Date.now();
     const cut = Date.now() - 400 * 864e5; for (const k in data.seen) if (data.seen[k] < cut) delete data.seen[k];
     await persist(); closeSheet(); }
