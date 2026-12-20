@@ -257,8 +257,8 @@ const NOTES = {k:'notes', l:'குறிப்பு · Notes', a:1};
 const CARD_F = [
   {k:'holder', l:'கார்டில் உள்ள பெயர் · Name on card', up:1},
   {k:'number', l:'கார்டு எண் · Card number', s:1, n:1, g:4},
-  {k:'validFrom', l:'தொடக்கம் · Valid from (MM/YY)', ph:'01/24'},
-  {k:'expiry', l:'காலாவதி · Valid thru (MM/YY)', ph:'08/29'},
+  {k:'validFrom', l:'தொடக்கம் · Valid from (MM/YY)', ph:'01/24', my:1},
+  {k:'expiry', l:'காலாவதி · Valid thru (MM/YY)', ph:'08/29', my:1},
   {k:'network', l:'நெட்வொர்க் · Network', o:['RuPay','Visa','Mastercard','Amex','Diners']}];
 const CATS = {
   debit:{t:'டெபிட் கார்டு', e:'ATM / Debit cards', scan:1, f:[
@@ -521,7 +521,7 @@ function form(c, it, pre, att){
     let inp;
     if (x.o) inp = `<select class="in" id="${id}"><option value="">—</option>${x.o.map(o => `<option${f[x.k] === o ? ' selected' : ''}>${o}</option>`).join('')}</select>`;
     else if (x.a) inp = `<textarea class="in${auto[x.k] ? ' auto' : ''}" id="${id}">${v}</textarea>`;
-    else inp = `<input class="in${auto[x.k] ? ' auto' : ''}" id="${id}" value="${v}" autocomplete="off" ${x.d ? 'type="date"' : x.tel ? 'type="tel" inputmode="tel"' : 'type="text"'}${x.n || x.m ? ' inputmode="numeric"' : ''}${x.ph ? ` placeholder="${x.ph}"` : ''}${x.g ? ` data-g="${x.g}" style="letter-spacing:.06em"` : ''}${x.up ? ' style="text-transform:uppercase"' : ''}>`;
+    else inp = `<input class="in${auto[x.k] ? ' auto' : ''}" id="${id}" value="${v}" autocomplete="off" ${x.d ? 'type="date"' : x.tel ? 'type="tel" inputmode="tel"' : 'type="text"'}${x.n || x.m || x.my ? ' inputmode="numeric"' : ''}${x.my ? ' data-my="1" maxlength="5"' : ''}${x.ph ? ` placeholder="${x.ph}"` : ''}${x.g ? ` data-g="${x.g}" style="letter-spacing:.06em"` : ''}${x.up ? ' style="text-transform:uppercase"' : ''}>`;
     return `<label class="f"><span>${x.l}${x.req ? ' *' : ''}</span>${inp}</label>`;
   };
   sheet(head((it ? 'மாற்று · Edit — ' : 'புதிய · New — ') + CATS[c].t) +
@@ -1246,6 +1246,12 @@ document.addEventListener('submit', e => {
   else if (e.target.id === 'cp') changePin(e);
 });
 $('#q').addEventListener('input', e => { q = e.target.value; render(); });
+document.addEventListener('input', e => { const el = e.target; if (!el?.dataset?.my) return;
+  const del = /^delete/.test(e.inputType || ''); let d = el.value.replace(/\D/g, '').slice(0, 4);
+  if (d.length === 1 && +d > 1) d = '0' + d;                       // 5 → 05
+  if (d.length >= 2 && +d.slice(0, 2) > 12) d = '0' + d.slice(0, 1) + d.slice(1, 3);
+  const nv = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d.length === 2 && !del ? d + '/' : d;
+  if (nv !== el.value){ el.value = nv; el.setSelectionRange(nv.length, nv.length); } });
 document.addEventListener('input', e => { const el = e.target, g = +(el?.dataset?.g || 0); if (!g) return;
   const atEnd = el.selectionStart === el.value.length, d = el.value.replace(/\D/g, '').slice(0, 19), nv = grp(d, g);
   if (nv !== el.value){ el.value = nv; if (atEnd) el.setSelectionRange(nv.length, nv.length); } });
