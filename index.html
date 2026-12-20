@@ -179,6 +179,20 @@ textarea.in{min-height:90px;resize:vertical}
 .doc canvas+canvas{margin-top:8px}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#fff;color:var(--bg);padding:11px 18px;border-radius:12px;z-index:30;font-weight:700;max-width:90vw;text-align:center;box-shadow:0 8px 22px rgba(0,0,0,.35)}
 </style>
+<div id="scanv" class="hide" role="dialog" aria-modal="true" aria-label="Scan">
+  <p id="scmsg"></p>
+  <div id="scstage"><div class="scbox"><canvas id="sccv"></canvas><svg id="scsvg"></svg></div></div>
+  <div class="scb"><button type="button" class="btn ghost" id="sccancel">ரத்து</button><button type="button" class="btn ghost" id="scrot">↻ சுழற்று</button><button type="button" class="btn ghost" id="scfull">முழு படம்</button><button type="button" class="btn" id="scok">✓ சரி</button></div>
+</div>
+<style>
+#scanv{position:fixed;inset:0;z-index:25;background:#030e1c;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}
+#scmsg{margin:0 0 10px;font-size:15px;color:var(--mu);text-align:center;min-height:44px}
+#scstage{flex:1;display:grid;place-items:center;overflow:hidden;min-height:0}
+.scbox{position:relative;line-height:0}
+#scsvg{position:absolute;inset:0;touch-action:none}
+.scb{display:grid;grid-template-columns:1fr 1fr 1fr 1.3fr;gap:8px;margin-top:12px}
+.scb .btn{padding:8px 6px;font-size:15px}
+</style>
 <div id="sheet" class="hide" role="dialog" aria-modal="true"><div class="sh" id="shc"></div></div>
 <div class="toast hide" id="toast" role="status"></div>
 <input type="file" id="fcam" accept="image/*" capture="environment" hidden>
@@ -901,6 +915,115 @@ async function saveAtts(it){
   if (!metas.some(m => m.side === 'pdf')) delete it.pdfPass;
   it.att = metas;
 }
+
+/* ---------- document scanner: find the card's edges, straighten and crop ---------- */
+let cvP = null;
+function loadCv(){
+  if (!cvP) cvP = (async () => {
+    if (!window.cv) await loadScript(LIB('lib/opencv.js'));
+    let c = window.cv;
+    if (c instanceof Promise || typeof c?.then === 'function') c = await c;
+    if (!c.Mat) await new Promise(r => { c.onRuntimeInitialized = r; });
+    return c;
+  })().catch(e => { cvP = null; throw e; });
+  return cvP;
+}
+const orderPts = p => { const s = [...p].sort((a, b) => (a[0] + a[1]) - (b[0] + b[1])); const tl = s[0], br = s[3]; const r = [s[1], s[2]].sort((a, b) => (a[0] - a[1]) - (b[0] - b[1])); return [tl, r[1], br, r[0]]; };
+function detectQuad(cv, small){
+  const W = small.width, H = small.height, A = W * H, mats = [];
+  const M = () => { const m = new cv.Mat(); mats.push(m); return m; };
+  let best = null, bestA = 0;
+  try {
+    const src = cv.imread(small); mats.push(src);
+    const g = M(); cv.cvtColor(src, g, cv.COLOR_RGBA2GRAY); cv.GaussianBlur(g, g, new cv.Size(5, 5), 0);
+    const k = cv.getStructuringElement(cv.MORPH_RECT, new cv.Size(5, 5)); mats.push(k);
+    const edgeSets = [];
+    const e1 = M(); cv.Canny(g, e1, 30, 110); cv.dilate(e1, e1, k); edgeSets.push(e1);
+    const e2 = M(); cv.Canny(g, e2, 60, 180); cv.morphologyEx(e2, e2, cv.MORPH_CLOSE, k); edgeSets.push(e2);
+    const e3 = M(); cv.threshold(g, e3, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU); edgeSets.push(e3);
+    const e4 = M(); cv.bitwise_not(e3, e4); edgeSets.push(e4);
+    for (const e of edgeSets){
+      const cs = new cv.MatVector(), hi = new cv.Mat();
+      cv.findContours(e, cs, hi, cv.RETR_LIST, cv.CHAIN_APPROX_SIMPLE);
+      for (let i = 0; i < cs.size(); i++){
+        const c = cs.get(i), a = cv.contourArea(c);
+        if (a > A * .12 && a < A * .97 && a > bestA){
+          const ap = new cv.Mat(), peri = cv.arcLength(c, true);
+          for (const eps of [.02, .035, .05]){
+            cv.approxPolyDP(c, ap, eps * peri, true);
+            if (ap.rows === 4 && cv.isContourConvex(ap)){ const pts = []; for (let j = 0; j < 4; j++) pts.push([ap.data32S[j * 2], ap.data32S[j * 2 + 1]]); best = pts; bestA = a; break; }
+          }
+          if (!best || bestA !== a){ // no clean 4-corner shape: use the rotated box around it
+            if (a > A * .25 && a > bestA){ const rr = cv.minAreaRect(c), bx = cv.RotatedRect.points(rr), ra = rr.size.width * rr.size.height;
+              if (a / ra > .85){ best = bx.map(p => [p.x, p.y]); bestA = a; } }
+          }
+          ap.delete();
+        }
+        c.delete();
+      }
+      cs.delete(); hi.delete();
+    }
+  } finally { for (const m of mats) try { m.delete(); } catch(_){} }
+  return best ? orderPts(best) : null;
+}
+function outSize(q){
+  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  let w = Math.max(d(q[0], q[1]), d(q[3], q[2])), h = Math.max(d(q[0], q[3]), d(q[1], q[2]));
+  const r = w / h, CR = 85.6 / 54;               // ID card / bank card size
+  if (r > 1.38 && r < 1.85) h = w / CR; else if (r > 1 / 1.85 && r < 1 / 1.38) w = h / CR;
+  const s = Math.min(1, 1800 / Math.max(w, h)); return [Math.round(w * s), Math.round(h * s)];
+}
+function warpQuad(cv, src, q){
+  const [w, h] = outSize(q), out = document.createElement('canvas');
+  if (!cv){ const xs = q.map(p => p[0]), ys = q.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys); out.width = w; out.height = h; out.getContext('2d').drawImage(src, x0, y0, Math.max(...xs) - x0, Math.max(...ys) - y0, 0, 0, w, h); return out; }
+  const s = cv.imread(src), d = new cv.Mat();
+  const a = cv.matFromArray(4, 1, cv.CV_32FC2, q.flat()), b = cv.matFromArray(4, 1, cv.CV_32FC2, [0, 0, w, 0, w, h, 0, h]);
+  const T = cv.getPerspectiveTransform(a, b);
+  cv.warpPerspective(s, d, T, new cv.Size(w, h), cv.INTER_CUBIC, cv.BORDER_REPLICATE);
+  cv.imshow(out, d); [s, d, a, b, T].forEach(m => m.delete()); return out;
+}
+function rotCanvas(c){ const o = document.createElement('canvas'); o.width = c.height; o.height = c.width; const x = o.getContext('2d'); x.translate(o.width, 0); x.rotate(Math.PI / 2); x.drawImage(c, 0, 0); return o; }
+async function scanCrop(file){
+  const ov = $('#scanv'), stage = $('#scstage'), cv0 = $('#sccv'), svgEl = $('#scsvg'), msg = $('#scmsg');
+  let src = await toCanvas(file, 2400), cv = null, q = null, disp = 1;
+  ov.classList.remove('hide'); document.body.style.overflow = 'hidden';
+  msg.textContent = 'ஓரங்களை கண்டுபிடிக்கிறது… (முதல் முறை ஸ்கேனர் ஏற்ற சில வினாடிகள் ஆகும்)';
+  const def = () => { const W = src.width, H = src.height, m = .06; return [[W * m, H * m], [W * (1 - m), H * m], [W * (1 - m), H * (1 - m)], [W * m, H * (1 - m)]]; };
+  async function find(){
+    q = def(); draw();
+    try { cv = cv || await loadCv(); } catch(_){ cv = null; }
+    if (cv){ const sc = Math.min(1, 700 / Math.max(src.width, src.height)), sm = document.createElement('canvas'); sm.width = Math.round(src.width * sc); sm.height = Math.round(src.height * sc); sm.getContext('2d').drawImage(src, 0, 0, sm.width, sm.height);
+      let r = null; try { r = detectQuad(cv, sm); } catch(_){}
+      if (r){ q = r.map(p => [p[0] / sc, p[1] / sc]); msg.textContent = '✓ கார்டு கண்டுபிடிக்கப்பட்டது. தேவைப்பட்டால் 4 மூலைப் புள்ளிகளை இழுத்து சரிசெய்யுங்கள்.'; }
+      else msg.textContent = 'ஓரம் தானாக கிடைக்கவில்லை — 4 மூலைப் புள்ளிகளையும் கார்டின் மூலைகளுக்கு இழுங்கள்.';
+    } else msg.textContent = 'ஸ்கேனர் ஏற்ற முடியவில்லை (இணையம்?) — 4 மூலைகளையும் இழுத்து சரிசெய்யுங்கள்.';
+    draw();
+  }
+  function draw(){
+    const bw = stage.clientWidth, bh = stage.clientHeight; disp = Math.min(bw / src.width, bh / src.height);
+    const w = Math.round(src.width * disp), h = Math.round(src.height * disp);
+    cv0.width = w; cv0.height = h; cv0.getContext('2d').drawImage(src, 0, 0, w, h);
+    svgEl.setAttribute('width', w); svgEl.setAttribute('height', h); svgEl.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    const P = q.map(p => [p[0] * disp, p[1] * disp]);
+    svgEl.innerHTML = `<path d="M0 0H${w}V${h}H0Z M${P.map(p => p.join(' ')).join(' L')}Z" fill="rgba(3,14,28,.55)" fill-rule="evenodd"/><polygon points="${P.map(p => p.join(',')).join(' ')}" fill="none" stroke="#8fd3ff" stroke-width="3"/>` +
+      P.map((p, i) => `<circle data-i="${i}" cx="${p[0]}" cy="${p[1]}" r="17" fill="rgba(143,211,255,.35)" stroke="#fff" stroke-width="3" style="touch-action:none;cursor:grab"/>`).join('');
+  }
+  let drag = -1;
+  svgEl.onpointerdown = e => { const i = e.target.dataset?.i; if (i == null) return; drag = +i; svgEl.setPointerCapture(e.pointerId); e.preventDefault(); };
+  svgEl.onpointermove = e => { if (drag < 0) return; const r = svgEl.getBoundingClientRect();
+    q[drag] = [Math.max(0, Math.min(src.width, (e.clientX - r.left) / disp)), Math.max(0, Math.min(src.height, (e.clientY - r.top) / disp))]; draw(); };
+  svgEl.onpointerup = svgEl.onpointercancel = () => { drag = -1; };
+  const onR = () => q && draw(); addEventListener('resize', onR);
+  find();
+  return new Promise(res => {
+    const done = v => { ov.classList.add('hide'); document.body.style.overflow = ''; removeEventListener('resize', onR); svgEl.innerHTML = ''; res(v); };
+    $('#scrot').onclick = () => { src = rotCanvas(src); find(); };
+    $('#scfull').onclick = async () => done(new File([await canvasBlob(src, .92)], 'photo.jpg', {type:'image/jpeg'}));
+    $('#sccancel').onclick = () => done(null);
+    $('#scok').onclick = async () => { msg.textContent = 'சரிசெய்கிறது…'; let out; try { out = warpQuad(cv, src, orderPts(q)); } catch(_){ out = warpQuad(null, src, orderPts(q)); } done(new File([await canvasBlob(out, .92)], 'scan.jpg', {type:'image/jpeg'})); };
+  });
+}
+
 async function readDoc(file, isPdf, st, force){
   const r = await extract(file, isPdf, st, null);
   let p = parseDoc(r.text, force);
@@ -921,6 +1044,7 @@ async function readDoc(file, isPdf, st, force){
 async function onPicked(file){
   const t = pickTarget; if (!t || !file) return;
   const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+  if (!isPdf){ try { file = await scanCrop(file); } catch(_){} if (!file) return; }
   const side = isPdf ? 'pdf' : (t.side || 'front');
   const entry = {file, type: isPdf ? 'application/pdf' : 'image/jpeg', url: isPdf ? null : mkUrl(file, file.type || 'image/jpeg')};
   if (t.to === 'form'){
