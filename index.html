@@ -431,6 +431,57 @@ async function unPaid(id){
   const last = it.pays.shift(), k = ({lic:'nextDue', bank:'payNext', ins:'renewal', rem:'next', credit:'billDue'})[it.c];
   it.f[k] = last.due; it.up = Date.now(); await persist(); toast('திரும்பப் பெறப்பட்டது');
 }
+
+/* ---------- calendar (.ics) with alarms 15 / 10 / 5 days before and on the day ---------- */
+function eventsOf(it){
+  const f = it.f, ev = [], add = (lab, ds, months, amt, key) => { if (parseD(ds)) ev.push({lab, ds, months: months || 0, amt: amt || '', key}); };
+  const p = payOf(it); if (p) add(p.lab, p.date, p.months, p.amt, p.k);
+  if (it.c === 'lic') add('LIC முதிர்வு', f.maturity, 0, '', 'maturity');
+  if (it.c === 'bank') add(f.acType === 'Loan' ? 'கடன் முடிவு' : (f.acType ? f.acType + ' ' : '') + 'முதிர்வு', f.maturity, 0, f.acType === 'FD' ? (f.maturityAmt || f.amount) : '', 'maturity');
+  if (it.c === 'id') add((f.kind || 'அட்டை') + ' காலாவதி', f.expiry, 0, '', 'expiry');
+  if (it.c === 'dl'){ add('லைசன்ஸ் காலாவதி', f.expiry, 0, '', 'expiry'); add('Transport லைசன்ஸ் காலாவதி', f.transTill, 0, '', 'transTill'); }
+  if (it.c === 'rc'){ add('RC காலாவதி', f.validTill, 0, '', 'validTill'); add('புகை சான்று (PUC)', f.puc, 0, '', 'puc'); add('சாலை வரி', f.tax, 0, '', 'tax'); }
+  if ((it.c === 'debit' || it.c === 'credit') && f.expiry){ const m = /^(\d{1,2})\s*\/\s*(\d{2,4})$/.exec(f.expiry.trim()); if (m){ let y = +m[2]; if (y < 100) y += 2000; add('கார்டு காலாவதி', isoL(new Date(y, +m[1], 0)), 0, '', 'cardexp'); } }
+  return ev;
+}
+const icsEsc = t => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+function icsFold(line){
+  const b = te.encode(line); if (b.length <= 74) return line;
+  const out = []; let cur = '', n = 0;
+  for (const ch of line){ const l = te.encode(ch).length; if (n + l > (out.length ? 73 : 74)){ out.push(cur); cur = ''; n = 0; } cur += ch; n += l; }
+  out.push(cur); return out.join('\r\n ');
+}
+function icsFor(list){
+  const ymd = d => isoL(d).replace(/-/g, ''), stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//En Wallet//TA', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:என் வாலெட்'];
+  const alarm = (trig, txt) => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:' + trig, 'DESCRIPTION:' + icsEsc(txt), 'END:VALARM'];
+  for (const {it, e} of list){
+    const d = parseD(e.ds), d2 = new Date(d); d2.setDate(d2.getDate() + 1);
+    const title = `${e.lab} – ${titleOf(it)}${e.amt ? ' ' + money(e.amt) : ''}`;
+    L.push('BEGIN:VEVENT', 'UID:' + it.id + '-' + e.key + '@en-wallet', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + ymd(d), 'DTEND;VALUE=DATE:' + ymd(d2),
+      'SUMMARY:' + icsEsc(title), 'DESCRIPTION:' + icsEsc('என் வாலெட் நினைவூட்டல்' + (it.who ? ' · ' + it.who : '')), 'TRANSP:TRANSPARENT');
+    if (e.months) L.push(e.months % 12 === 0 ? 'RRULE:FREQ=YEARLY;INTERVAL=' + (e.months / 12) : 'RRULE:FREQ=MONTHLY;INTERVAL=' + e.months);
+    L.push(...alarm('-P14DT15H', '15 நாளில்: ' + title), ...alarm('-P9DT15H', '10 நாளில்: ' + title), ...alarm('-P4DT15H', '5 நாளில்: ' + title), ...alarm('PT9H', 'இன்று: ' + title));
+    L.push('END:VEVENT');
+  }
+  L.push('END:VCALENDAR');
+  return L.map(icsFold).join('\r\n') + '\r\n';
+}
+async function saveIcs(list, name){
+  if (!list.length){ toast('Calendar-ல் சேர்க்க தேதி எதுவும் இல்லை'); return; }
+  await saveFile(name + '.ics', new Blob([icsFor(list)], {type: 'text/calendar'}));
+}
+function calSheet(id){
+  const it = id && data.items.find(i => i.id === id);
+  const t0 = today0(), list = (it ? [it] : data.items).flatMap(x => eventsOf(x).filter(e => e.months || parseD(e.ds) >= t0).map(e => ({it: x, e})));
+  sheet(head('📅 Calendar-ல் அலாரத்துடன் சேர்') +
+    `<p class="note">${it ? esc(titleOf(it)) + ' — ' : 'எல்லா நினைவூட்டலும் — '}${list.length} தேதி(கள்). ஒவ்வொன்றுக்கும் 15 நாள், 10 நாள், 5 நாள் முன்பும், அன்றும் காலை 9 மணிக்கு அலாரம் அடிக்கும். RD / EMI / LIC போன்றவை ஒவ்வொரு மாதமும் (அல்லது அதன் முறைப்படி) தானாக திரும்ப வரும்.</p>` +
+    (list.length ? `<ul class="hist">${list.map(({it: x, e}) => `<li><span>${esc(e.lab)} — ${esc(titleOf(x))}</span><span>${esc(dfmt(e.ds))}${e.months ? ' ↻' : ''}</span></li>`).join('')}</ul>` : '') +
+    `<div class="btns" style="flex-direction:column"><button class="btn" data-act="icsgo" data-id="${it ? esc(it.id) : ''}">📅 அலாரத்துடன் சேர் (.ics)</button>` +
+    (it && gcal(it) ? `<a class="btn ghost" href="${esc(gcal(it))}" target="_blank" rel="noopener">Google Calendar-ல் திற (அலாரம் தானாக வராது)</a>` : '') + `</div>
+    <p class="note"><b>Android:</b> “அலாரத்துடன் சேர்” அழுத்தினால் வரும் பட்டியலில் உங்கள் Calendar ஆப்பை தேர்ந்தெடுக்கவும். அது பட்டியலில் இல்லையெனில் ஃபைல் Downloads-ல் சேமிக்கப்படும் — Files ஆப்பில் அந்த .ics ஃபைலை தொட்டு Calendar-ல் திறக்கவும்.<br><b>iPhone:</b> திறந்து “Add All” அழுத்தவும்.<br>ஒரே பதிவை இரண்டு முறை சேர்த்தால் Calendar-ல் இரண்டு முறை வரலாம்.</p>`);
+}
+
 function gcal(it){
   const p = payOf(it); if (!p) return '';
   const d = parseD(p.date), d2 = new Date(d); d2.setDate(d2.getDate() + 1);
@@ -598,7 +649,7 @@ function detail(id){
   const box = p ? `<div class="paybox"><div class="note">${esc(p.lab)} · ${esc(FTA[p.freq] || 'ஒரே முறை')}</div>
       <div class="big">${esc(dfmt(p.date))}${p.amt ? ' · ' + esc(money(p.amt)) : ''}</div>
       <div style="color:${n <= 0 ? 'var(--pk)' : 'var(--sky)'};font-weight:700">${whenTxt(n)}</div>
-      <div class="btns"><a class="btn ghost" href="${esc(gcal(it))}" target="_blank" rel="noopener">📅 Calendar-ல் சேர்</a><button class="btn" data-act="paid" data-id="${esc(id)}">✓ பணம் போட்டாச்சு</button></div></div>`
+      <div class="btns"><button class="btn ghost" data-act="cal" data-id="${esc(id)}">📅 Calendar அலாரம்</button><button class="btn" data-act="paid" data-id="${esc(id)}">✓ பணம் போட்டாச்சு</button></div></div>`
     : (['lic','bank','ins','rem'].includes(it.c) && it.pays?.length ? `<div class="paybox"><div class="big">எல்லா தவணையும் முடிந்தது ✓</div></div>` : '');
   const hist = it.pays?.length ? `<h4 class="sec">கட்டிய விவரம் · Payment history</h4><ul class="hist">${it.pays.map((h, i) =>
       `<li><span>தேதி ${esc(dfmt(h.due))} → கட்டியது ${esc(dfmt(h.paid))}</span><span>${esc(h.amt ? money(h.amt) : '')}${i === 0 ? ` <button class="sm" data-act="unpaid" data-id="${esc(id)}">தவறு? திரும்ப</button>` : ''}</span></li>`).join('')}</ul>` : '';
@@ -606,7 +657,8 @@ function detail(id){
   const docs = att.length ? `<h4 class="sec">ஆவணம் · Photos / PDF</h4><div id="atts" class="atts"><p class="note">திறக்கிறது…</p></div>
       <div class="btns">${hasImg ? `<button class="btn" data-act="exp" data-w="img" data-id="${esc(id)}">📄 PDF-ஆக சேமி${att.filter(m => m.side !== 'pdf').length > 1 ? ' (இரண்டு பக்கமும்)' : ''}</button>` : ''}${hasPdf ? `<button class="btn${hasImg ? ' ghost' : ''}" data-act="exp" data-w="orig" data-id="${esc(id)}">📄 அசல் PDF சேமி</button>` : ''}</div>`
     : `<p class="note" style="margin-top:14px">படம் / PDF இல்லை — “மாற்று” அழுத்தி முன்பக்கம், பின்பக்கம், PDF சேர்க்கலாம்.</p>`;
-  sheet(head(esc(titleOf(it)) + (it.who ? ` <span class="who">${esc(it.who)}</span>` : '')) + box +
+  const calb = !p && eventsOf(it).length ? `<div class="btns" style="margin-bottom:10px"><button class="btn ghost" data-act="cal" data-id="${esc(id)}">📅 Calendar-ல் அலாரத்துடன் சேர்</button></div>` : '';
+  sheet(head(esc(titleOf(it)) + (it.who ? ` <span class="who">${esc(it.who)}</span>` : '')) + box + calb +
     `<div id="dv" data-id="${esc(id)}">${rows || '<p class="note">விவரம் இல்லை</p>'}</div>${docs}${hist}
      <div class="btns"><button class="btn ghost" data-act="del" data-id="${esc(id)}" id="delb">நீக்கு · Delete</button><button class="btn" data-act="edit" data-id="${esc(id)}">மாற்று · Edit</button></div>
      <p class="note">கடைசியாக மாற்றியது: ${new Date(it.up || it.at).toLocaleString('en-IN')}</p>`);
@@ -626,6 +678,9 @@ function settings(){
     <button class="btn" data-act="fullbk">💾 முழு பேக்அப் ஃபைல் சேமி</button>
     <button class="btn ghost" data-act="restore" style="margin-top:10px">பேக்அப்பிலிருந்து சேர் · Restore</button>
 
+    <h4 class="sec">📅 Calendar அலாரம்</h4>
+    <p class="note">எல்லா நினைவூட்டல்களையும் (RD, EMI, LIC, FD முதிர்வு, கார்டு / லைசன்ஸ் காலாவதி…) ஒரே தடவையில் போன் Calendar-ல் 15 / 10 / 5 நாள் அலாரத்துடன் சேர்க்க:</p>
+    <button class="btn" data-act="cal">📅 எல்லாவற்றையும் Calendar-ல் சேர்</button>
     <h4 class="sec">PIN மாற்று · Change PIN</h4>
     <form id="cp" autocomplete="off">
       <input class="in" id="cp0" type="password" inputmode="numeric" placeholder="இப்போதைய PIN" aria-label="Current PIN" style="margin-bottom:8px">
@@ -1285,6 +1340,10 @@ document.addEventListener('click', async e => {
     if (inDetail) detail(id); else if (open){ closeSheet(); todaySheet(); }
   }
   else if (a === 'settings') settings();
+  else if (a === 'cal') calSheet(b.dataset.id);
+  else if (a === 'icsgo'){ const id = b.dataset.id, it = id && data.items.find(i => i.id === id), t0 = today0();
+    const list = (it ? [it] : data.items).flatMap(x => eventsOf(x).filter(e => e.months || parseD(e.ds) >= t0).map(e => ({it: x, e})));
+    await saveIcs(list, it ? 'En Wallet ' + fileBase(it) : 'En Wallet reminders'); }
   else if (a === 'restore') restoreSheet();
   else if (a === 'mkbackup'){
     const s = 'MYWALLET1:' + btoa(ls.get(KEY) || ''); const t = $('#bk'); t.value = s; t.classList.remove('hide'); $('#bkc').classList.remove('hide');
