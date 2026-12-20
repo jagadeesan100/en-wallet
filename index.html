@@ -583,11 +583,11 @@ function bankSum(P = data.items){
 function overview(){
   const ppl = peopleOf(), yr = i => num(i.f.premium) * (12 / ({Yearly:12, 'Half-yearly':6, Quarterly:3, Monthly:1})[i.f.mode] || 1);
   const stat = P => { const B = P.filter(i => i.c === 'bank'), fd = B.filter(i => i.f.acType === 'FD'), fdl = fd.filter(live), rd = B.filter(i => i.f.acType === 'RD'), lic = P.filter(i => i.c === 'lic');
-    return {aad: P.some(i => i.c === 'aadhaar'), pan: P.some(i => i.c === 'pan'), acc: B.filter(i => !['FD', 'RD', 'Loan'].includes(i.f.acType)).length,
+    return {aad: P.filter(i => i.c === 'aadhaar').length, pan: P.filter(i => i.c === 'pan').length, acc: B.filter(i => !['FD', 'RD', 'Loan'].includes(i.f.acType)).length,
       fdl: fdl.length, fdAmt: fdl.reduce((a, i) => a + num(i.f.amount), 0), fdMat: fdl.reduce((a, i) => a + num(i.f.maturityAmt || i.f.amount), 0), fdOld: fd.length - fdl.length,
       rdl: rd.filter(live).length, rdMat: rd.filter(live).reduce((a, i) => a + num(i.f.maturityAmt), 0), rdOld: rd.filter(i => !live(i)).length,
       lic: lic.length, prem: lic.reduce((a, i) => a + yr(i), 0), cards: P.filter(i => i.c === 'debit' || i.c === 'credit').length, other: P.filter(i => !['bank', 'lic', 'aadhaar', 'pan', 'debit', 'credit'].includes(i.c)).length}; };
-  const tags = s => [s.aad ? 'ஆதார் ✓' : '', s.pan ? 'PAN ✓' : '', s.acc ? `கணக்கு ${s.acc}` : '', s.fdl ? `FD ${s.fdl} · ${money(s.fdAmt)} → ${money(s.fdMat)}` : '',
+  const tags = s => [s.aad ? (s.aad > 1 ? `ஆதார் ${s.aad}` : 'ஆதார் ✓') : '', s.pan ? (s.pan > 1 ? `PAN ${s.pan}` : 'PAN ✓') : '', s.acc ? `கணக்கு ${s.acc}` : '', s.fdl ? `FD ${s.fdl} · ${money(s.fdAmt)} → ${money(s.fdMat)}` : '',
       s.rdl ? `RD/NMD ${s.rdl} · முதிர்வு ${money(s.rdMat)}` : '', s.lic ? `LIC ${s.lic} · வருடம் ${money(Math.round(s.prem))}` : '', s.cards ? `கார்டு ${s.cards}` : '', s.other ? `மற்றவை ${s.other}` : '']
     .filter(Boolean).map(t => `<span>${esc(t)}</span>`).join('') + ((s.fdOld + s.rdOld) ? `<span class="w">முதிர்ந்தவை ${s.fdOld + s.rdOld} — புதுப்பிக்கவும்</span>` : '');
   const all = stat(data.items);
