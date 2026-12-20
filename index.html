@@ -257,6 +257,7 @@ const NOTES = {k:'notes', l:'குறிப்பு · Notes', a:1};
 const CARD_F = [
   {k:'holder', l:'கார்டில் உள்ள பெயர் · Name on card', up:1},
   {k:'number', l:'கார்டு எண் · Card number', s:1, n:1, g:4},
+  {k:'validFrom', l:'தொடக்கம் · Valid from (MM/YY)', ph:'01/24'},
   {k:'expiry', l:'காலாவதி · Valid thru (MM/YY)', ph:'08/29'},
   {k:'network', l:'நெட்வொர்க் · Network', o:['RuPay','Visa','Mastercard','Amex','Diners']}];
 const CATS = {
@@ -728,7 +729,7 @@ async function seedLang(){
   }
   db.close();
 }
-async function ocr(canvas){
+async function ocr(canvas, o = {}){
   if (!tw){
     if (!window.Tesseract) await loadScript(LIB('tess/tesseract.min.js'));
     await seedLang();
@@ -736,7 +737,8 @@ async function ocr(canvas){
     tw = await Tesseract.createWorker('eng', 1, {workerPath: base + '/worker.min.js', corePath: base, langPath: base, gzip:false, workerBlobURL:false, logger: m => ocrProg && ocrProg(m)});
   }
   const g = document.createElement('canvas'); g.width = canvas.width; g.height = canvas.height;
-  const x = g.getContext('2d'); x.filter = 'grayscale(1) contrast(1.35)'; x.drawImage(canvas, 0, 0);
+  const x = g.getContext('2d'); x.filter = o.inv ? 'grayscale(1) invert(1) contrast(1.8)' : o.hard ? 'grayscale(1) contrast(2.2)' : 'grayscale(1) contrast(1.35)'; x.drawImage(canvas, 0, 0);
+  try { await tw.setParameters({tessedit_pageseg_mode: o.psm || '3'}); } catch(_){}
   return (await tw.recognize(g)).data.text;
 }
 function status(st, msg, pct){ if (!st) return; st.innerHTML = esc(msg) + (pct != null ? `<div class="prog"><i style="width:${Math.round(pct * 100)}%"></i></div>` : ''); }
@@ -804,12 +806,21 @@ function addrFrom(L){ const i = L.findIndex(l => /ADDRESS|முகவரி/i.t
 const PARSE = {
   card(L, T){
     const f = {}, n = cardNum(L); if (n) f.number = n;
-    const ex = [...T.matchAll(/\b(0[1-9]|1[0-2])\s*\/\s*(\d{2})\b/g)]; if (ex.length){ const m = ex[ex.length - 1]; f.expiry = m[1] + '/' + m[2]; }
+    const D = digitFix(T), ex = [...D.matchAll(/(?<![\d\/])(0[1-9]|1[0-2])\s*[\/\\|lI1]?\s*\/\s*(\d{2})(?![\d\/])|(?<![\d\/])(0[1-9]|1[0-2])\s*\/\s*(\d{2})(?![\d\/])/g)].map(m => [m[1] || m[3], m[2] || m[4], m.index]);
+    const key = m => +m[1] * 12 + +m[0];
+    const near = re => { const i = T.search(re); if (i < 0) return null; return ex.filter(m => m[2] >= i).sort((a, b) => a[2] - b[2])[0] || null; };
+    const thru = near(/THRU|THROUGH|EXPIR|VALID\s*(TILL|UPTO|UP TO)|GOOD\s*THRU|\bEXP\b/), from = near(/FROM|SINCE|VALID\s*FR/);
+    let ef = from, et = thru && thru !== from ? thru : null;
+    if (!et && ex.length){ const srt = [...ex].sort((a, b) => key(a) - key(b)); et = srt[srt.length - 1]; if (!ef && srt.length > 1 && key(srt[0]) < key(et)) ef = srt[0]; }
+    if (ef && et && key(ef) >= key(et)) ef = null;
+    if (et) f.expiry = et[0] + '/' + et[1]; if (ef) f.validFrom = ef[0] + '/' + ef[1];
     const nw = /RUPAY/.test(T) ? 'RuPay' : /\bVISA\b/.test(T) ? 'Visa' : /MASTER\s*CARD|MASTERCARD/.test(T) ? 'Mastercard' : /AMERICAN EXPRESS|\bAMEX\b/.test(T) ? 'Amex' : /DINERS/.test(T) ? 'Diners' : ''; if (nw) f.network = nw;
     const b = BANKS.find(x => x[0].test(T)); if (b) f.bank = b[1];
     const EX = /BANK|CARD|DEBIT|CREDIT|VALID|THRU|FROM|VISA|RUPAY|MASTER|PLATINUM|GOLD|CLASSIC|SIGNATURE|TITANIUM|WORLD|INTERNATIONAL|ELECTRON|MEMBER|SINCE|CUSTOMER|SERVICE|AUTHORI|NOT |TRANSFER|PROPERTY|REWARD|BUSINESS|SELECT|PRIVILEGE|INFINITE|PLUS|CONTACT|INDIA|MONTH|YEAR|GOOD|USE/;
     const nm = L.filter(l => nameLike(l) && l.split(' ').length >= 2 && l.split(' ').length <= 4 && !EX.test(l.toUpperCase())); if (nm.length) f.holder = nameClean(nm[nm.length - 1]).toUpperCase();
-    return {f, kind: /CREDIT/.test(T) ? 'credit' : /DEBIT|\bATM\b/.test(T) ? 'debit' : null};
+    const kind = /CREDIT/.test(T) ? 'credit' : /DEBIT|\bATM\b/.test(T) ? 'debit' : null;
+    if (/PREPAID/.test(T)) f.kind = 'Prepaid'; else if (/FOREX/.test(T)) f.kind = 'Forex'; else if (kind === 'debit') f.kind = 'Debit';
+    return {f, kind};
   },
   aadhaar(L, T){
     const f = {}, n = aadNum(L); if (n) f.number = n;
@@ -1027,18 +1038,27 @@ async function scanCrop(file){
 async function readDoc(file, isPdf, st, force){
   const r = await extract(file, isPdf, st, null);
   let p = parseDoc(r.text, force);
-  const WANT = {card:['number','holder'], debit:['number','holder'], credit:['number','holder'], aadhaar:['number','name'], pan:['number','name'], dl:['number','name'], rc:['vehicle','owner']};
+  const WANT = {card:['number','holder','expiry'], debit:['number','holder','expiry'], credit:['number','holder','expiry'], aadhaar:['number','name'], pan:['number','name'], dl:['number','name'], rc:['vehicle','owner']};
   const missing = pp => !pp.c || (WANT[pp.c] || []).some(k => !pp.f[k]);
-  if (isPdf && missing(p) && r.text.replace(/[^A-Za-z0-9]/g, '').length >= 40){
-    try {
-      status(st, 'PDF படத்தையும் படிக்கிறது…', .1);
-      ocrProg = m => m.status === 'recognizing text' && status(st, 'படிக்கிறது…', m.progress);
-      const doc = await openPdf(await file.arrayBuffer(), r.pass);
-      const t2 = (await Promise.all((await pdfCanvases(doc, 1, 2.5)).map(ocr))).join('\n');
-      const p2 = parseDoc(r.text + '\n' + t2, force || p.c || undefined), p3 = parseDoc(t2, force || p.c || undefined);
-      p = {c: p.c || p2.c || p3.c, f: Object.assign({}, p3.f, p2.f, p.f)};
-    } catch(_){}
-  }
+  if (!missing(p)) return {r, p};
+  if (isPdf && r.text.replace(/[^A-Za-z0-9]/g, '').length < 40 && false) return {r, p};
+  try {
+    let cvs;
+    if (isPdf){ const doc = await openPdf(await file.arrayBuffer(), r.pass); cvs = await pdfCanvases(doc, 1, 2.5); }
+    else cvs = [await toCanvas(file, 2000)];
+    const passes = [{psm:'11'}, {psm:'11', inv:1}, {psm:'6', hard:1}];
+    let all = r.text, k = 0;
+    for (const o of passes){
+      k++; status(st, `இன்னும் நுணுக்கமாக படிக்கிறது… (${k}/${passes.length})`, k / (passes.length + 1));
+      ocrProg = null;
+      for (const c of cvs){ try { all += '\n' + await ocr(c, o); } catch(_){} }
+      const pAll = parseDoc(all, force || p.c || undefined);
+      const merged = {c: p.c || pAll.c, f: Object.assign({}, pAll.f, p.f)};
+      if (pAll.f.number && p.f.number && pAll.f.number !== p.f.number && luhn(pAll.f.number) && !luhn(p.f.number)) merged.f.number = pAll.f.number;
+      p = merged;
+      if (!missing(p)) break;
+    }
+  } catch(_){}
   return {r, p};
 }
 async function onPicked(file){
