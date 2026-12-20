@@ -448,7 +448,7 @@ const icsEsc = t => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replac
 function icsFold(line){
   const b = te.encode(line); if (b.length <= 74) return line;
   const out = []; let cur = '', n = 0;
-  for (const ch of line){ const l = te.encode(ch).length; if (n + l > (out.length ? 73 : 74)){ out.push(cur); cur = ''; n = 0; } cur += ch; n += l; }
+  for (const ch of line.match(/\\.|[\s\S]/gu)){ const l = te.encode(ch).length; if (n + l > (out.length ? 73 : 74)){ out.push(cur); cur = ''; n = 0; } cur += ch; n += l; }
   out.push(cur); return out.join('\r\n ');
 }
 function icsFor(list){
